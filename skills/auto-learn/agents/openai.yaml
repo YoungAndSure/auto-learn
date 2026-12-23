@@ -1,0 +1,4 @@
+interface:
+  display_name: "Auto Learn · 问题式学习"
+  short_description: "在对话中学习材料，按 LangGraph 的步骤转交回答与反馈"
+  default_prompt: "用 $auto-learn 带我学习这篇文章，由我先回答问题。"
