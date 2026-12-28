@@ -44,6 +44,8 @@ def build(fs, model, config, saver):
             return entry
         if s["action"] in ("show", "paused", "industry"):
             return "publish"
+        if s["phase"] == "range" and s["action"] == "range":
+            return "learning_graph"
         if s.get("curriculum") and s["action"] in EDITS | {"goal", "ask"}:
             return "learning_graph"
         return "core_loop"

@@ -3,7 +3,6 @@
 import re
 
 from .sources import split, terms
-from .storage import digest
 
 CHAPTER = re.compile(
     r"^(?:第[一二三四五六七八九十百零〇两\d]+[章篇部卷](?=\s|[：:]|$)|chapter\s+\w+)", re.IGNORECASE
@@ -102,40 +101,3 @@ def index_book(fs, base):
     fs.write(base + "/index.json", index)
     fs.write(base + "/book/outline.json", groups)
     return groups
-
-
-def prepare_material(fs, root, base, refs):
-    manifest = fs.read(root + "/manifest.json")
-    originals = {u["id"]: u for u in manifest["units"]}
-    units = []
-    for ref in refs:
-        u = originals[ref]
-        uid = f"S{len(units) + 1:05}"
-        text = fs.read(u["ref"])
-        if digest(text) != u["hash"]:
-            raise ValueError("原文快照与存档不一致")
-        key = fs.write(f"{base}/units/{uid}.txt", text)
-        units.append({**u, "id": uid, "ref": key, "original": ref, "original_ref": u["ref"]})
-    fs.write(base + "/manifest.json", {**manifest, "units": units, "failed": [], "excluded": []})
-
-
-def bookmarks(pdf):
-    """Associate PDF destinations with file pages. Never infer printed page numbers."""
-    result = {}
-
-    def walk(items, parents):
-        path = parents
-        for item in items:
-            if isinstance(item, list):
-                walk(item, path)
-                continue
-            path = [*parents, str(item.title)]
-            number = pdf.get_destination_page_number(item)
-            if number is not None and number >= 0:
-                result[number + 1] = path
-
-    try:
-        walk(pdf.outline, [])
-    except Exception:  # noqa: BLE001 - malformed bookmarks must not make readable pages unavailable
-        return {}
-    return result

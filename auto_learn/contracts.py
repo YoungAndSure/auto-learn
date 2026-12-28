@@ -117,11 +117,15 @@ class Citation(BaseModel):
     excerpt: Text
 
 
+class EvidenceCitation(Citation):
+    visual: bool = False
+
+
 class Teaching(BaseModel):
     objection: str = ""
     connection: str = ""
     explanation: Text
-    citation: Citation
+    citation: EvidenceCitation
     followup: str = ""
 
 
@@ -131,7 +135,7 @@ class Finding(BaseModel):
     quote: Text
     verdict: Literal["supported", "contradicted", "partial", "unresolved", "non_factual"]
     reason: Text
-    citations: list[Citation]
+    citations: list[EvidenceCitation]
 
 
 class Checks(BaseModel):

@@ -8,7 +8,8 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
 
 from .contracts import Citation, Text
-from .planning import plan, questions, source
+from .materials import View, source
+from .planning import plan, questions
 from .research import web_documents
 from .sources import split, terms
 from .storage import digest
@@ -84,16 +85,17 @@ def folder(s):
 def select_passages(fs, s, concerns):
     """Search all units, including implementation files omitted by the author's outline."""
     base = source(s)
-    units = fs.read(base + "/manifest.json")["units"]
-    index = fs.read(base + "/index.json")
+    view = View(fs, base)
     hits = {}
     for item in concerns:
-        tokens = terms(" ".join([item["question"], *item["keywords"]]))
-        ranked = sorted(units, key=lambda u: -len(tokens.intersection(index[u["id"]])))
-        for unit in ranked[:2]:
-            parts = split(fs.read(unit["ref"]), 1600)
+        query = " ".join([item["question"], *item["keywords"]])
+        tokens = terms(query)
+        for uid, doc in view.search(query, [], limit=2).items():
+            parts = list(split(doc["text"], 1600))
+            if not parts:
+                continue
             _, passage = max(parts, key=lambda pair: len(tokens & terms(pair[1])))
-            entry = hits.setdefault(unit["id"], {"at": unit["at"], "passages": []})
+            entry = hits.setdefault(uid, {"at": doc["location"], "passages": []})
             if passage not in entry["passages"]:
                 entry["passages"].append(passage)
     return hits

@@ -1,10 +1,12 @@
 """LangGraph nodes for a mutable, project-local curriculum and its two-level cursor."""
 
+import re
 from copy import deepcopy
 
-from .book import index_book, prepare_material
-from .planning import root_source
-from .strategies import add_theme, change, construct, prerequisites, validate
+from . import ranges
+from .materials import Library, Reference
+from .storage import digest
+from .strategies import add_theme, change, construct, prerequisites, section_node, validate
 
 
 def status(s, key):
@@ -31,6 +33,7 @@ def overview(s, detail=False):
         "chapter": node.get("chapter", ""),
         "title": node.get("title", ""),
         "sections": node.get("sections", []),
+        "materials": node.get("materials", []),
         "return_to": cursor["stack"],
         "required": len(graph["order"]),
         "completed": len(graph["order"]) - len(missing(s)),
@@ -111,11 +114,12 @@ class Curriculum:
         self.fs, self.ai, self.config = fs, ai, config
 
     def index(self, s):
-        index_book(self.fs, root_source(s))
+        Library(self.fs, s["source"]).ensure_index()
         return {"dispatch": "build"}
 
     def strategy(self, s):
-        initial = s["dispatch"] == "build"
+        initial = s.get("dispatch") == "build" or s["phase"] == "range"
+        library = Library(self.fs, s["source"])
         old = s.get("curriculum", {})
         graph = deepcopy(old)
         cursor = {"unit": "", "stack": []} if initial else deepcopy(s["cursor"])
@@ -166,8 +170,32 @@ class Curriculum:
                     if status(s, current) == "active" and topic != current:
                         cursor["stack"] = push(cursor["stack"], current)
                     cursor["target"] = topic
-                elif initial or action in ("mode", "replan", "goal", "ask"):
-                    outline = self.fs.read(root_source(s) + "/book/outline.json")
+                elif initial or action in ("mode", "replan", "goal", "ask", "range"):
+                    full = library.outline()
+                    bounds = old.get("range", ranges.requested(self.config))
+                    if action == "range":
+                        bounds = (arg.split() + ["", ""])[:2]
+                    try:
+                        outline = ranges.select(full, *bounds)
+                    except ValueError as exc:
+                        if initial:
+                            return {
+                                "phase": "range",
+                                "action": "show",
+                                "dispatch": "publish",
+                                "message": str(exc),
+                            }
+                        return reject(str(exc))
+                    if mode != "sequential":
+                        for row in outline:
+                            if not row["sample"] and (
+                                row == outline[0]
+                                or re.search(
+                                    r"preface|abstract|前言|摘要|引言", row["title"], re.IGNORECASE
+                                )
+                            ):
+                                row["sample"] = library.overview(row["material"])
+
                     context = {
                         "goal": goal,
                         "questions": self.config["questions"] + extra,
@@ -175,6 +203,9 @@ class Curriculum:
                         "revision_request": arg if action == "replan" else "",
                     }
                     graph = construct(self.ai, mode, outline, context, None if initial else old)
+                    graph["range"] = list(bounds)
+                    for item in full:
+                        graph["nodes"].setdefault(item["id"], section_node(item))
                     graph.update(
                         fallback=[x["id"] for x in outline if x["fallback"]], source=s["source"]
                     )
@@ -188,7 +219,35 @@ class Curriculum:
                             last_sync="",
                         )
                 else:
-                    target = change(graph, action, arg, current)
+                    if action == "supplement" and arg.startswith("S"):
+                        codes, _, title = arg.partition(" ")
+                        if not title.strip():
+                            raise ValueError("请填写补充问题")
+                        refs = []
+                        for code in dict.fromkeys(codes.split(",")):
+                            match = re.fullmatch(
+                                r"(S[0-9]{2,8})\.v([1-9][0-9]*)\.(A[0-9]{5,10})", code
+                            )
+                            if not match or int(match[2]) != s["source"] or s.get("limited"):
+                                raise ValueError("请使用当前版本已确认的材料标记。")
+                            ref = Reference(
+                                material_id=match[1], version=int(match[2]), anchor=match[3]
+                            ).model_dump()
+                            library.resolve(ref)
+                            refs.append(ref)
+                        topic = "D" + digest([refs, title])[:12]
+                        graph["nodes"][topic] = {
+                            "purpose": "supplement",
+                            "title": title,
+                            "sections": [
+                                row["id"] for row in library.outline() if row["material"] in refs
+                            ],
+                            "questions": [title],
+                            "materials": refs,
+                        }
+                        target = change(graph, "prereq", topic, current)
+                    else:
+                        target = change(graph, action, arg, current)
                     if target and status(s, target) != "completed":
                         if not available({**s, "curriculum": graph}, target):
                             raise ValueError("补充单元自身还有未完成的前置。")
@@ -205,6 +264,13 @@ class Curriculum:
                 if initial:
                     raise
                 return reject(str(exc))
+            for node in graph["nodes"].values():
+                if "materials" not in node:
+                    node["materials"] = [
+                        ref
+                        for i in node["sections"]
+                        for ref in graph["nodes"][i].get("materials", [])
+                    ]
             graph["revision"] = revision + 1
         return {
             **result,
@@ -243,7 +309,7 @@ class Curriculum:
             "auto_start": bool(s["progress"]),
             "current": "",
         }
-        if prior:
+        if prior and prior["questions"]:
             deck = {qid: archive.pop(qid) for qid in prior["questions"]}
             qid = prior["current"]
             phase = prior["phase"]
@@ -262,7 +328,9 @@ class Curriculum:
                 "action": "show",
                 "dispatch": "commit_unit",
             }
-        outline = self.fs.read(root_source(s) + "/book/outline.json")
+        library = Library(self.fs, s["source"])
+        library.ensure_index()
+        outline = library.outline()
         selected = [x for x in outline if x["id"] in node["sections"]]
         inputs["scope_titles"] = [x["title"] for x in selected]
         # Reuse only quoted observations. They inform planning and cannot award mastery.
@@ -284,9 +352,22 @@ class Curriculum:
             for i, mark in q["marks"].items()
             if mark["status"] == "met"
         ][-8:]
-        refs = [r for section in selected for r in section["refs"]]
-        prepare_material(self.fs, root_source(s), base, refs)
-        if node["purpose"] == "section" and not s["progress"]:
+        refs = node.get("materials") or [section["material"] for section in selected]
+        if not library.prepare(base, refs):
+            self.fs.write(base + "/index.json", {})
+            self.fs.write(
+                base + "/coverage.json", {"read": [], "failed": ["没有可读内容"], "excluded": []}
+            )
+            return {
+                **common,
+                "deck": {},
+                "archive": archive,
+                "phase": "done",
+                "action": "show",
+                "dispatch": "commit_unit",
+                "message": "这个单元没有可读内容。",
+            }
+        if node["purpose"] == "section" and not any(p["read"] for p in s["progress"].values()):
             inputs["questions"] = self.config["questions"]
         return {
             **common,
@@ -316,7 +397,10 @@ class Curriculum:
             },
         }
         update = {"progress": progress, "dispatch": "select_unit" if finished else "publish"}
-        if s["action"] == "end":
+        # Bound runs of empty sections without awarding credit or exhausting graph steps.
+        if s["action"] == "end" or (
+            not read and sum(not p["read"] for p in progress.values()) >= 10
+        ):
             update["dispatch"] = "summarize"
         elif s.get("result") == "change_strategy" and s.get("folder") and s["current"]:
             q = s["deck"][s["current"]]

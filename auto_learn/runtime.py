@@ -62,6 +62,23 @@ def invoke(graph, settings, value):
     return graph.get_state(settings)
 
 
+def reindex_available(fs, config, before):
+    """Only an interrupted first import can take this path, never an existing lesson."""
+    return bool(
+        config.get("kind") == "book"
+        and before
+        and before["phase"] == "material"
+        and before.get("action") != "end"
+        and not before.get("deck")
+        and not before.get("archive")
+        and not before.get("curriculum")
+        and not before.get("origin", "").startswith("https://")
+        and fs.exists(f"runtime/inbox/{digest(before['ticket'])}.json")
+        and not fs.exists(f"sources/S01/v{before['source']}/catalog.json")
+        and not fs.exists("runtime/reindex.json")
+    )
+
+
 def run(
     fs,
     text=None,
@@ -75,11 +92,27 @@ def run(
     review_sources=None,
     bind_thread=False,
     distill=False,
+    reindex=False,
 ):
     with fs.lock():
         config = fs.read("session.json")
         model = model or Model(fs, config)
         before = fs.last_event() if config.get("chat") else None
+        if reindex:
+            if not reindex_available(fs, config, before) or before["ticket"] != ticket:
+                raise StaleRecord
+            # Use a new namespace, so a failed read in an older subgraph cannot
+            # resume ahead of the new ingestion. The old checkpoints stay intact.
+            fs.write(
+                "runtime/reindex.json",
+                {
+                    "source": before["source"] + 1,
+                    "version": before["version"] + 1,
+                    "origin": before.get("origin") or config["source"],
+                    "seq": before["seq"],
+                },
+            )
+        epoch = fs.read("runtime/reindex.json") if fs.exists("runtime/reindex.json") else {}
         if bind_thread:
             conversations.bind(fs, model, before)
         if (
@@ -117,12 +150,16 @@ def run(
                     old.rename(runtime / f"damaged-{stamp}{suffix}")
         with SqliteSaver.from_conn_string(str(path)) as saver:
             graph = build(fs, model, config, saver)
-            settings = {"recursion_limit": 80, "configurable": {"thread_id": config["id"]}}
+            thread = config["id"] + (f":v{epoch['source']}" if epoch else "")
+            settings = {"recursion_limit": 80, "configurable": {"thread_id": thread}}
             snap = graph.get_state(settings)
             if not snap.values and not snap.next:
                 event = fs.last_event()
+                restore = event and event["source"] >= epoch.get("source", 1)
                 snap = invoke(
-                    graph, settings, {**event, "restore": True} if event else initial(config)
+                    graph,
+                    settings,
+                    {**event, "restore": True} if restore else {**initial(config), **epoch},
                 )
             elif snap.next and not snap.interrupts:
                 snap = invoke(graph, settings, None)

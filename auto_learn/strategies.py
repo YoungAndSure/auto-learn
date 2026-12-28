@@ -10,7 +10,18 @@ from pydantic import BaseModel, ConfigDict, Field
 from .contracts import Text
 from .storage import digest
 
-EDITS = {"theme", "unit", "back", "mode", "replan", "prereq", "supplement", "link", "unlink"}
+EDITS = {
+    "range",
+    "theme",
+    "unit",
+    "back",
+    "mode",
+    "replan",
+    "prereq",
+    "supplement",
+    "link",
+    "unlink",
+}
 
 
 class Proposal(BaseModel):
@@ -167,22 +178,24 @@ def focused(graph, ai, context):
 STRATEGIES = {"sequential": sequential, "whole": whole, "goal": focused, "question": focused}
 
 
+def section_node(x):
+    return {
+        "title": x["title"],
+        "chapter": x["chapter"],
+        "sections": [x["id"]],
+        "purpose": "section",
+        "materials": [x["material"]],
+        "start": x["start"],
+        "end": x["end"],
+    }
+
+
 def construct(ai, mode, outline, context, previous=None):
     if mode not in STRATEGIES:
         raise ValueError("未知学习模式")
     if mode in ("goal", "question") and not (context["goal"] or context["questions"]):
         raise ValueError("请先提供学习目标或具体问题。")
-    nodes = {
-        x["id"]: {
-            "title": x["title"],
-            "chapter": x["chapter"],
-            "sections": [x["id"]],
-            "purpose": "section",
-            "start": x["start"],
-            "end": x["end"],
-        }
-        for x in outline
-    }
+    nodes = {x["id"]: section_node(x) for x in outline}
     graph = {"mode": mode, "nodes": nodes, "order": list(nodes), "edges": []}
     overview = [
         {k: v for k, v in x.items() if k in ("id", "chapter", "title", "sample")} for x in outline

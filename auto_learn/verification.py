@@ -15,6 +15,15 @@ def same_quote(quote, text):
     return bool(quote.strip()) and "".join(quote.split()) in "".join(text.split())
 
 
+def valid_citation(cite, docs):
+    uid = cite["source"]
+    if uid not in docs:
+        return False
+    if cite.get("visual"):
+        return uid.startswith("S") and bool(docs[uid].get("images"))
+    return same_quote(cite["excerpt"], docs[uid]["text"])
+
+
 def render_answer(fs, folder):
     return fs.read(folder + "/cognition.md")
 
@@ -161,9 +170,7 @@ class Verification:
                 if finding["quote"] != claims[finding["index"] - 1]["quote"]:
                     raise ValueError("quote 必须逐字复制同一 index 的本轮断言原话")
                 for c in finding["citations"]:
-                    if c["source"] not in docs or not same_quote(
-                        c["excerpt"], docs[c["source"]]["text"]
-                    ):
+                    if not valid_citation(c, docs):
                         raise ValueError(
                             "必须引用存在的材料编号以及其中连续原文。找不到原文请返回 unresolved 和空 citations"
                         )
@@ -206,6 +213,10 @@ class Verification:
             for cite in f["citations"]:
                 doc = docs[cite["source"]]
                 cite.update(location=doc["location"], ref=doc["ref"])
+                if doc.get("material"):
+                    cite["material"] = doc["material"]
+                if cite.get("visual"):
+                    cite["images"] = doc["images"]
             external = c["external"] or c.get("kind") == "external"
             reasoning = (
                 not external

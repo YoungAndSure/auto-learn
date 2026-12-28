@@ -9,7 +9,7 @@ from .discussion import recommended, user_text
 from .industry import CHANNELS, render_industry
 from .journal import scope
 from .material import Material, notice
-from .planning import source
+from .materials import source
 from .storage import digest
 from .strategies import EDITS
 from .verification import get_q
@@ -232,6 +232,10 @@ class Session:
         def info(msg):
             return {**out, "action": "show", "message": msg}
 
+        if s["phase"] == "range" and action != "end":
+            if action == "range" and 1 <= len(arg.split()) <= 2:
+                return out
+            return info("请用目录中的单元编号指定学习起点和可选终点。")
         if s.get("curriculum") and action in EDITS | {"goal", "ask"}:
             if not arg and action not in ("back", "replan"):
                 return info("请在命令后填写内容。")
@@ -438,7 +442,7 @@ class Session:
         seq = s["seq"] + 1
         phase = s["phase"]
         items = [] if s["action"] == "paused" else [s["message"]]
-        if phase in ("material", "acquire", "industry"):
+        if phase in ("material", "acquire", "industry", "range"):
             if phase == "material" and s["action"] == "paused":
                 items.append(notice(self.fs.read(source(s) + "/receipt.json")))
         elif self.config.get("chat"):

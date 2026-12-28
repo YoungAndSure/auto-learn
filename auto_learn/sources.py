@@ -286,22 +286,16 @@ class Reader:
             data = fetch(source, 50 * MIB, explicit=True) if url else name.read_bytes()
             ext = name.suffix.lower()
             if ext == ".pdf" or data.startswith(b"%PDF"):
-                pdf = PdfReader(io.BytesIO(data))
-                destinations = {}
+                # Compatibility for callers of the original text-only Reader.
+                # LangGraph ingests all new files through the material library.
                 if self.book:
-                    from .book import bookmarks
+                    from .materials.pdf import PDF
 
-                    destinations = bookmarks(pdf)
-                for number, page in enumerate(pdf.pages, 1):
-                    try:
-                        text = page.extract_text() or ""
-                    except Exception as e:  # noqa: BLE001 - preserve a book even if a page fails
-                        self.failures.append(f"第 {number} 页 {type(e).__name__}")
-                        continue
-                    start = len(self.units)
-                    self.add(f"第 {number} 页", text)
-                    if number in destinations and len(self.units) > start:
-                        self.units[start]["bookmark"] = destinations[number]
+                    adapter = PDF(self.fs, self.base)
+                    adapter.ingest(data, source)
+                    return
+                for number, page in enumerate(PdfReader(io.BytesIO(data)).pages, 1):
+                    self.add(f"第 {number} 页", page.extract_text() or "")
             elif ext == ".epub" or (url and data.startswith(b"PK")):
                 for member, text in epub(data, self.book):
                     self.add(member, text)

@@ -5,7 +5,7 @@ from copy import deepcopy
 
 from .contracts import Teaching
 from .research import rank_documents
-from .verification import context, get_q, render_answer, same_quote
+from .verification import context, get_q, render_answer, valid_citation
 
 
 class TeachingAgent:
@@ -65,9 +65,7 @@ class TeachingAgent:
 
         def validate(out):
             cite = out["citation"]
-            if cite["source"] not in docs or not same_quote(
-                cite["excerpt"], docs[cite["source"]]["text"]
-            ):
+            if not valid_citation(cite, docs):
                 raise ValueError("请复制 docs 里对应编号的一小段连续原文")
             if len(cite["excerpt"]) > 160:
                 raise ValueError("依据请缩至 160 字内")
@@ -162,7 +160,9 @@ class TeachingAgent:
                 [
                     lesson["connection"],
                     lesson["explanation"],
-                    f"依据 · 「{cite['excerpt']}」{where}",
+                    f"图中观察 · {cite['excerpt']} {where}"
+                    if cite.get("visual")
+                    else f"依据 · 「{cite['excerpt']}」{where}",
                 ],
             )
         )

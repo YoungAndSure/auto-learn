@@ -3,7 +3,8 @@
 from .conversations import status
 from .curriculum import overview
 from .journal import findings, pending_items, position
-from .planning import plan, source
+from .materials import source, visible
+from .planning import plan
 from .research import rank_documents
 from .storage import digest
 
@@ -104,7 +105,7 @@ def guidance(fs, state):
             "discrepancies": q.get("discrepancies", []),
         }
         frame["passages"] = {
-            k: {"location": d["location"], "text": d["text"][:650]}
+            k: visible(fs, {**d, "text": d["text"][:650]})
             for k, d in rank_documents(fs, state, q, q["prompt"]).items()
         }
     folder = state.get("folder")

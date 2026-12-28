@@ -5,25 +5,13 @@ from datetime import UTC, datetime
 
 import httpx
 
-from .planning import source
+from .materials import View, source
 from .sources import fetch, html, split, terms
 from .storage import digest
 
 
 def rank_documents(fs, s, q, query):
-    base = source(s)
-    units = fs.read(base + "/manifest.json")["units"]
-    index = fs.read(base + "/index.json")
-    tokens = terms(query)
-
-    def score(unit):
-        return len(tokens.intersection(index[unit["id"]])) + (4 if unit["id"] in q["refs"] else 0)
-
-    ranked = sorted(units, key=score, reverse=True)
-    return {
-        u["id"]: {"location": u["at"], "ref": u["ref"], "text": fs.read(u["ref"])}
-        for u in ranked[:3]
-    }
+    return View(fs, source(s)).search(query, q["refs"])
 
 
 def search(query):

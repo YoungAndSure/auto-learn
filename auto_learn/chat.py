@@ -10,15 +10,17 @@ from uuid import uuid4
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, model_validator
 
 from . import conversations
+from .agents import CodexLaunchDenied
 from .capture import receive
 from .curriculum import overview
 from .discussion import guidance
 from .industry import Publication
 from .journal import StaleRecord, record, replay
+from .materials import Library, Reference, visible
 from .research import rank_documents
-from .runtime import create, run
+from .runtime import create, reindex_available, run
 from .session import handoff, parse
-from .storage import Files, encode
+from .storage import Files, digest, encode
 from .strategies import STRATEGIES
 
 
@@ -32,6 +34,8 @@ class Start(Request):
     article: str = ""
     kind: Literal["book", "article", "auto"] = "auto"
     mode: str | None = None
+    start_at: str = ""
+    end_at: str = ""
     goal: str = ""
     questions: list[str] = Field(default_factory=list)
     industry: bool = True
@@ -44,7 +48,7 @@ class Start(Request):
             raise ValueError("请提供一份材料")
         if self.mode is not None and self.mode not in STRATEGIES:
             raise ValueError("未知学习模式")
-        if self.kind == "article" and self.mode:
+        if self.kind == "article" and (self.mode or self.start_at or self.end_at):
             raise ValueError("文章不需要指定书籍模式")
         if self.mode in ("question", "goal") and not (
             self.goal.strip() or any(q.strip() for q in self.questions)
@@ -64,6 +68,30 @@ class Resume(Request):
 
 class Outline(Resume):
     op: Literal["outline"]
+
+
+class Reindex(Resume):
+    op: Literal["reindex"]
+    ticket: str = Field(pattern=r"^[0-9]{8}-[a-f0-9]{12}$")
+
+
+class Catalog(Resume):
+    op: Literal["catalog"]
+    material_id: str = Field(default="S01", pattern=r"^S[0-9]{2,8}$")
+    version: int | None = Field(default=None, ge=1)
+
+
+class Access(Resume):
+    op: Literal["read", "locate", "overview"]
+    material: Reference
+    offset: int = Field(default=0, ge=0)
+    limit: int = Field(default=4, ge=1, le=10)
+
+
+class Attach(Resume):
+    op: Literal["attach"]
+    ticket: str = Field(pattern=r"^[0-9]{8}-[a-f0-9]{12}$")
+    source: str
 
 
 class Send(Resume):
@@ -168,6 +196,10 @@ PROTOCOL = TypeAdapter(
     Annotated[
         Start
         | Outline
+        | Catalog
+        | Reindex
+        | Access
+        | Attach
         | Listing
         | Resume
         | Send
@@ -196,11 +228,17 @@ def start_session(req, home, sid):
         source = str(path.resolve())
     # Agent policy is owned by the host. No inbound chat field can override it.
     book = (
-        req.kind == "book" or req.mode or (req.kind == "auto" and source.lower().endswith(".epub"))
+        req.kind == "book"
+        or req.mode
+        or req.start_at
+        or req.end_at
+        or (req.kind == "auto" and source.lower().split("?")[0].endswith((".epub", ".pdf")))
     )
     cfg = {
         "kind": "book" if book else "article",
         "mode": req.mode,
+        "start_at": req.start_at,
+        "end_at": req.end_at,
         "id": sid,
         "chat": True,
         "industry": req.industry,
@@ -221,6 +259,25 @@ def start_session(req, home, sid):
     return fs
 
 
+def launch_recovery(fs, req, sid):
+    # A transition can fail before the input is stored (e.g. distilling on
+    # pause), or inside the graph after the receipt has already been saved.
+    # Never echo input, host paths, or executable commands into this response.
+    replay = isinstance(req, Distill) or (
+        isinstance(req, (Send, Supply, Survey, Sync))
+        and not fs.exists(f"runtime/inbox/{digest(req.ticket)}.json")
+    )
+    return {
+        "ok": False,
+        "session": sid,
+        "error": "permission",
+        "reason": "codex_launch_denied",
+        "next": "request_host_permission",
+        "recovery": "retry_original" if replay else "resume",
+        "message": "宿主限制了图内 Codex 启动。请通过宿主申请本次执行权限，沿用原项目。",
+    }
+
+
 def dispatch(payload, home):
     req = PROTOCOL.validate_python(payload)
     home = Path(home).expanduser().resolve()
@@ -236,6 +293,11 @@ def dispatch(payload, home):
                 sessions.append(
                     {
                         "session": path.parent.name,
+                        **(
+                            {"reindex_ticket": event["ticket"]}
+                            if reindex_available(fs, cfg, event)
+                            else {}
+                        ),
                         "goal": event.get("goal", cfg["goal"]),
                         "phase": event.get("phase", "reading"),
                         "current": event.get("current", ""),
@@ -256,6 +318,65 @@ def dispatch(payload, home):
         ):
             raise ValueError("没有找到这个聊天学习任务。")
     try:
+        if isinstance(req, (Attach, Access, Catalog)):
+            event = fs.last_event()
+            if not event or event["phase"] in ("material", "acquire"):
+                return {"ok": False, "error": "invalid", "message": "尚无已确认的材料。"}
+            result = {"ok": True, "session": sid}
+            if isinstance(req, Attach):
+                path = Path(req.source)
+                if (
+                    not path.is_absolute()
+                    or not path.exists()
+                    or event.get("limited")
+                    or not event.get("curriculum")
+                ):
+                    return {
+                        "ok": False,
+                        "error": "invalid",
+                        "message": "请为完整的读书项目提供本地补充材料。",
+                    }
+                with fs.lock():
+                    active = fs.last_event()
+                    if active["ticket"] != req.ticket or active["action"] == "end":
+                        raise StaleRecord
+                    root = fs.root / "sources"
+                    mid = f"S{1 + max(int(p.name[1:]) for p in root.glob('S*') if p.name[1:].isdigit()):02}"
+                    library = Library(fs, event["source"], mid)
+                    library.ingest(str(path.resolve()), True)
+                    if not library.outline():
+                        return {
+                            "ok": False,
+                            "error": "invalid",
+                            "message": "补充材料没有可用的内容。",
+                        }
+                    return {
+                        **result,
+                        "material_id": mid,
+                        "outline": library.outline(),
+                        "ticket": req.ticket,
+                    }
+            if isinstance(req, Catalog):
+                library = Library(fs, req.version or event["source"], req.material_id)
+                if not fs.exists(library.key):
+                    return {"ok": False, "error": "invalid", "message": "没有这一版材料目录。"}
+                return {**result, "outline": library.outline()}
+            library = Library(fs, event["source"])
+            ref = req.material.model_dump()
+            try:
+                if req.op == "locate":
+                    return {**result, "location": library.locate(ref)}
+                if req.op == "overview":
+                    return {**result, "sample": library.overview(ref)}
+                blocks = library.read(ref, req.offset, req.limit)
+                return {
+                    **result,
+                    "content": [visible(fs, b) for b in blocks[: req.limit]],
+                    "more": len(blocks) == req.limit
+                    and req.offset + req.limit < library.count(ref),
+                }
+            except ValueError as exc:
+                return {"ok": False, "error": "invalid", "message": str(exc)}
         if isinstance(req, Outline):
             state = fs.last_event()
             if not state or not state.get("curriculum"):
@@ -272,10 +393,14 @@ def dispatch(payload, home):
             if not event or event["phase"] not in ("plan", "question", "done"):
                 return {"ok": False, "error": "invalid", "message": "尚无已确认的材料。"}
             if req.scope == "book" and event.get("curriculum"):
-                event = {**event, "unit_base": ""}
-            docs = rank_documents(fs, event, {"refs": []}, req.query)
+                docs = Library(fs, event["source"]).search(req.query)
+            else:
+                docs = rank_documents(fs, event, {"refs": []}, req.query)
+            docs = {k: visible(fs, d) for k, d in docs.items()}
             return {"ok": True, "passages": docs, "limited": bool(event.get("limited"))}
-        if isinstance(req, Distill):
+        if isinstance(req, Reindex):
+            state = run(fs, ticket=req.ticket, bind_thread=True, reindex=True)
+        elif isinstance(req, Distill):
             state = run(fs, ticket=req.ticket, distill=True)
         elif isinstance(req, (Send, Supply, Survey, Sync)):
             event = fs.last_event()
@@ -319,6 +444,8 @@ def dispatch(payload, home):
                 state = run(fs, req.text, req.ticket, review_sources=sources or None)
         else:
             state = run(fs, bind_thread=True)
+    except CodexLaunchDenied:
+        return launch_recovery(fs, req, sid)
     except StaleRecord:
         return {
             "ok": False,
@@ -327,7 +454,7 @@ def dispatch(payload, home):
             "message": "讨论位置已变化，请恢复任务并核对原话。",
         }
     except Exception as exc:  # noqa: BLE001 - never reveal prompts or model data via exceptions
-        if isinstance(exc, PermissionError) or "系统权限限制" in str(exc):
+        if isinstance(exc, PermissionError):
             return {
                 "ok": False,
                 "session": sid,
@@ -337,8 +464,8 @@ def dispatch(payload, home):
         reason = "这一步暂时未能完成，已保留任务。可继续恢复，未切换模型。"
         if isinstance(exc, RuntimeError) and str(exc).startswith(("图内 Codex", "图内 Agent")):
             reason = str(exc)
-        if isinstance(exc, ValueError) and str(exc).startswith("没有可读取的文本"):
-            reason = "材料没有可读文字，扫描件需先进行文字识别。"
+        if isinstance(exc, ValueError) and str(exc).startswith("没有可读取的"):
+            reason = "没有取得可阅读的文字或图像，请核对材料和所选范围。"
         return {"ok": False, "session": sid, "error": "interrupted", "message": reason}
     paused = isinstance(req, Send) and state["action"] == "paused"
     if state["phase"] == "industry":

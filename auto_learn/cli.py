@@ -21,6 +21,8 @@ def parser():
     new.add_argument("--kind", choices=["book", "article"])
     new.add_argument("--mode", choices=list(STRATEGIES))
     new.add_argument("--goal", default="")
+    new.add_argument("--start-at", default="")
+    new.add_argument("--end-at", default="")
     new.add_argument("-q", "--question", action="append", dest="questions", default=[])
     new.add_argument("--seed", default="", help="已有认知")
     new.add_argument("--context", default="", help="基础、范围、反馈偏好")
@@ -61,7 +63,12 @@ def main():
         sys.exit("任务名只能包含文字、数字、下划线或短横线")
     root = args.root / args.id
     if args.cmd == "new":
-        if args.mode or (not args.kind and args.source.lower().endswith(".epub")):
+        if (
+            args.mode
+            or args.start_at
+            or args.end_at
+            or (not args.kind and args.source.lower().split("?")[0].endswith((".epub", ".pdf")))
+        ):
             args.kind = "book"
         if args.mode in ("goal", "question") and not (args.goal or args.questions):
             sys.exit("请提供目标或问题")

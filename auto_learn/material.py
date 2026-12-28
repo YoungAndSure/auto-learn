@@ -2,8 +2,7 @@
 
 import re
 
-from .planning import source
-from .sources import Reader
+from .materials import Library, source
 
 SHELL = re.compile(
     r"(?:x|twitter|sign in|log in|登录|请登录|加载中|loading|access denied|403 forbidden|"
@@ -24,7 +23,9 @@ def inspect_material(fs, manifest, origin, completeness, note):
     preview = chunks[0].strip()[:100] if chunks else ""
     reasons = []
     status = "ready"
-    if not any(c.strip() for c in chunks) or completeness == "unavailable":
+    if (
+        not any(c.strip() for c in chunks) and not any(u.get("images") for u in units)
+    ) or completeness == "unavailable":
         status = "missing"
         reasons.append("没有取得可阅读的正文")
     elif len(chunks) == 1 and (
@@ -90,33 +91,37 @@ class Material:
     def inspect_material(self, s):
         base = source(s)
         origin = s["origin"]
-        reader = Reader(self.fs, base, self.config.get("kind") == "book")
+        library = Library(self.fs, s["source"])
+        book = self.config.get("kind") == "book"
         note = ""
         quality = "unknown" if origin.startswith("https://") else "complete"
         if s["phase"] == "acquire":
             delivery = self.fs.read(s["submission"])["material"]
             quality = delivery["completeness"]
             note = delivery["note"]
-            if delivery.get("source"):
-                reader.read(delivery["source"])
-            else:
-                reader.add(origin, delivery["article"])
-                reader.save(origin)
+            library.ingest(
+                delivery["source"] or origin,
+                book,
+                None if delivery["source"] else delivery["article"],
+            )
         else:
             if self.config.get("chat") and origin.startswith("https://"):
                 raise ValueError("聊天任务的链接必须先交给 Codex 获取。")
-            reader.read(origin)
+            library.ingest(origin, book)
         manifest = self.fs.read(base + "/manifest.json")
-        report = inspect_material(self.fs, manifest, origin, quality, note)
-        if reader.book and report["status"] != "missing":
-            from .book import heading
-
-            if all(
-                heading(line.strip())
-                for u in manifest["units"]
-                for line in self.fs.read(u["ref"]).splitlines()
-                if line.strip()
-            ):
+        if book and library.deferred():
+            report = {
+                "origin": origin,
+                "reported": quality,
+                "note": note,
+                "characters": 0,
+                "preview": "",
+                "status": {"complete": "ready", "unavailable": "missing"}.get(quality, "uncertain"),
+                "reasons": [] if quality == "complete" else ["原始材料的完整性尚未确认"],
+            }
+        else:
+            report = inspect_material(self.fs, manifest, origin, quality, note)
+            if book and report["status"] != "missing" and library.headings_only():
                 report.update(status="missing", reasons=["仅取得目录或标题，没有正文"])
         self.fs.write(base + "/receipt.json", report)
         if report["status"] != "ready":

@@ -111,7 +111,12 @@ def findings(fs, folder):
             "verdict": f["verdict"],
             "reason": f["reason"],
             "evidence": [
-                {"location": r["location"], "excerpt": r["excerpt"]} for r in f["citations"]
+                {
+                    "location": r["location"],
+                    "excerpt": r["excerpt"],
+                    **({"visual": True, "material": r["material"]} if r.get("visual") else {}),
+                }
+                for r in f["citations"]
             ],
         }
         for c, f in zip(claims, checks)

@@ -5,16 +5,9 @@ from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 
 from .contracts import Ideas, Map, Note, Plan
+from .materials import View, source
 from .sources import terms
 from .storage import encode
-
-
-def root_source(s):
-    return f"sources/S01/v{s['source']}"
-
-
-def source(s):
-    return s.get("unit_base") or root_source(s)
 
 
 def questions(s, config):
@@ -56,9 +49,10 @@ class Planning:
 
     def read_units(self, s):
         base = source(s)
-        units = self.fs.read(base + "/manifest.json")["units"]
+        view = View(self.fs, base)
+        units = view.units
         if not units:
-            raise ValueError(f"没有可读取的文本，请检查 {base}/manifest.json（扫描件需要先 OCR）")
+            raise ValueError(f"没有可读取的文字或图像，请检查 {base}/manifest.json")
 
         def read(unit):
             ref = f"{base}/units/{unit['id']}.json"
@@ -68,9 +62,9 @@ class Planning:
             note = self.ai.ask(
                 "read",
                 Note,
-                "阅读全部片段，200 字内概述作者的论证或代码关系、依据与限制。questions 列出至多三个核心问题，"
+                "如附有页面图，结合当前区域的图形、公式、表格和图注解释，明确标注视觉观察，勿把观察写成逐字引文。阅读全部片段，200 字内概述作者的论证或代码关系、依据与限制。questions 列出至多三个核心问题，"
                 "anchors 为至多三个简短关键原句或符号，确实没有就给空列表。明确区分实现和意图推断。",
-                {"location": unit["at"], "text": self.fs.read(unit["ref"])},
+                view.content(unit),
             )
             self.fs.write(ref, note)
 
@@ -85,10 +79,11 @@ class Planning:
 
     def audit_coverage(self, s):
         base = source(s)
-        manifest = self.fs.read(base + "/manifest.json")
+        view = View(self.fs, base)
+        manifest = view.manifest
         index = {}
         for unit in manifest["units"]:
-            index[unit["id"]] = sorted(terms(unit["at"] + " " + self.fs.read(unit["ref"])))
+            index[unit["id"]] = sorted(terms(unit["at"] + " " + view.content(unit)["text"]))
         self.fs.write(base + "/index.json", index)
         self.fs.write(
             base + "/coverage.json",
@@ -98,7 +93,8 @@ class Planning:
 
     def merge_structure(self, s):
         base = source(s)
-        units = self.fs.read(base + "/manifest.json")["units"]
+        view = View(self.fs, base)
+        units = view.units
         docs = [
             {"id": u["id"], "at": u["at"], **self.fs.read(f"{base}/units/{u['id']}.json")}
             for u in units

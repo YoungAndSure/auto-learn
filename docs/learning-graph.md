@@ -45,7 +45,7 @@ flowchart TD
 | goal | 从能力目标反推必要专题，最后一个专题围绕目标应用。每个专题可引用多节。 |
 | question | 以原问题为入口，优先最小必要范围。完成只表示选定路径收敛。 |
 
-后两种模式需要用户提供目标或问题。EPUB 默认按书处理，PDF、Markdown、纯文本和网页通过 kind 或 mode 明确选择。目录来自标题、PDF 书签和 EPUB 阅读顺序。缺少可靠结构时临时按位置分段。目录和索引在本地建立，按需精读。模型规划使用标题和短样本，目录分段与依赖推断都可能有误。扫描件需先获得文字。
+后两种模式需要用户提供目标或问题。PDF 和 EPUB 默认按书处理，Markdown、纯文本和网页通过 kind 或 mode 明确选择。目录来自标题、PDF 书签和 EPUB 阅读顺序。缺少可靠结构时临时按位置分段。目录和索引在本地建立，按需精读。模型规划使用标题和短样本，目录分段与依赖推断都可能有误。扫描页可按图阅读。详见[材料标记和图文阅读](pdf-page-reading.md)。
 
 ## 调整和恢复
 
@@ -65,10 +65,10 @@ flowchart TD
 
 | 项目内路径 | 用途 |
 |---|---|
-| `sources/S01/v1/book/outline.json`、同版 `index.json` | 章节、真实文件位置、原文片段和词项索引 |
+| `sources/S01/v1/book/outline.json`、同版 `catalog.json` | 公共目录和内部定位信息。PDF 延迟打开原页，文本材料另外建立词项索引 |
 | `plans/v1/book/r001.json`、`graph/graph.json` | 各版路线和当前学习图 |
 | `graph/cursor.json`、`graph/progress.json` | 当前单元、返回栈、题号与各单元进度 |
-| `units/v1/T001/` | 当前单元的材料映射、阅读笔记、调研和问题计划。局部 S 编号可通过 manifest 的 original_ref 找回原文 |
+| `units/v1/T001/` | 当前单元的材料映射、阅读笔记、调研和问题计划。局部 S 编号可通过 manifest 的 material 找回原文 |
 | `questions/`、`discussions/` | 题目核验、原话与讨论记忆 |
 | `runtime/checkpoints.sqlite`、`events/` | LangGraph 检查点及发布时的双层快照 |
 

@@ -32,8 +32,12 @@ class Files:
         dest = self.root / key
         if dest.suffix == ".json":
             data = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+        return self.write_bytes(key, data.encode("utf8"))
+
+    def write_bytes(self, key, data):
+        dest = self.root / key
         dest.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.NamedTemporaryFile("w", dir=dest.parent, encoding="utf8", delete=False) as f:
+        with tempfile.NamedTemporaryFile("wb", dir=dest.parent, delete=False) as f:
             f.write(data)
             f.flush()
             os.fsync(f.fileno())
