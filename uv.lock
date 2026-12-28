@@ -40,7 +40,7 @@ wheels = [
 
 [[package]]
 name = "auto-learn"
-version = "0.2.0"
+version = "0.10.0"
 source = { editable = "." }
 dependencies = [
     { name = "beautifulsoup4" },

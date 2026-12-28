@@ -7,10 +7,15 @@ from contextlib import closing
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.types import Command
 
+from . import conversations
 from .graph import build
+from .journal import StaleRecord, assemble
+from .journal import pending as pending_records
+from .material import invalid_legacy
 from .model import Model
-from .session import Session
+from .session import Session, parse
 from .storage import Files, digest
+from .strategies import EDITS
 
 
 def create(root, config):
@@ -57,10 +62,41 @@ def invoke(graph, settings, value):
     return graph.get_state(settings)
 
 
-def run(fs, text=None, ticket=None, model=None):
+def run(
+    fs,
+    text=None,
+    ticket=None,
+    model=None,
+    *,
+    material=None,
+    survey=None,
+    discussion=None,
+    offset=None,
+    review_sources=None,
+    bind_thread=False,
+    distill=False,
+):
     with fs.lock():
         config = fs.read("session.json")
         model = model or Model(fs, config)
+        before = fs.last_event() if config.get("chat") else None
+        if bind_thread:
+            conversations.bind(fs, model, before)
+        if (
+            config.get("chat")
+            and (text is not None or distill)
+            and conversations.host_id()
+            and fs.exists(conversations.REGISTRY)
+            and conversations.status(fs)["status"] == "inactive"
+        ):
+            raise StaleRecord
+        if distill:
+            if not before or before["ticket"] != ticket or before["phase"] != "question":
+                raise StaleRecord
+            if fs.exists(f"runtime/inbox/{digest(ticket)}.json"):
+                raise StaleRecord
+            conversations.collect_active(fs, model, before)
+            return before
         runtime = fs.root / "runtime"
         path = runtime / "checkpoints.sqlite"
         try:
@@ -81,7 +117,7 @@ def run(fs, text=None, ticket=None, model=None):
                     old.rename(runtime / f"damaged-{stamp}{suffix}")
         with SqliteSaver.from_conn_string(str(path)) as saver:
             graph = build(fs, model, config, saver)
-            settings = {"configurable": {"thread_id": config["id"]}}
+            settings = {"recursion_limit": 80, "configurable": {"thread_id": config["id"]}}
             snap = graph.get_state(settings)
             if not snap.values and not snap.next:
                 event = fs.last_event()
@@ -90,13 +126,23 @@ def run(fs, text=None, ticket=None, model=None):
                 )
             elif snap.next and not snap.interrupts:
                 snap = invoke(graph, settings, None)
+            if snap.interrupts and invalid_legacy(fs, snap.values, config):
+                snap = invoke(graph, settings, Command(resume="legacy-recheck"))
+                return snap.values
             state = snap.values
             if text is not None and (not ticket or not text.strip()):
                 raise ValueError("请提供提示编号和非空回答")
             if text is not None and ticket != state["ticket"]:
                 # Never use an untrusted ticket as a path.
                 prior = f"runtime/inbox/{digest(ticket)}.json"
-                if fs.exists(prior) and fs.read(prior)["text"] == text:
+                if (
+                    fs.exists(prior)
+                    and fs.read(prior)["text"] == text
+                    and fs.read(prior).get("material") == material
+                    and fs.read(prior).get("survey") == survey
+                    and fs.read(prior).get("discussion") == discussion
+                    and fs.read(prior).get("review_sources") == review_sources
+                ):
                     return state
                 raise ValueError("这个提示已过期，回答未被写入下一题。")
             if not snap.interrupts and text is not None:
@@ -104,10 +150,47 @@ def run(fs, text=None, ticket=None, model=None):
             pending = f"runtime/inbox/{digest(state['ticket'])}.json"
             if text is not None:
                 record = {"ticket": ticket, "text": text, "submission_id": digest([ticket, text])}
+                if (state["phase"] == "industry") != (survey is not None):
+                    raise ValueError("业界调研需要匹配当前的检索请求")
+                if (
+                    config.get("chat")
+                    and discussion is None
+                    and parse(text)[0] == "answer"
+                    and any(e["turns"] for e in pending_records(fs, state))
+                ):
+                    raise StaleRecord
+                if (
+                    config.get("chat")
+                    and state["phase"] == "question"
+                    and discussion is None
+                    and parse(text)[0]
+                    in EDITS
+                    | {"pause", "goto", "end", "goal", "ask", "skip", "defer", "review", "refresh"}
+                    and not fs.exists(pending)
+                ):
+                    conversations.collect_active(fs, model, state)
+                if review_sources:
+                    record.update(
+                        review_sources=review_sources,
+                        submission_id=digest([ticket, text, review_sources]),
+                    )
+                if discussion is not None:
+                    if not config.get("chat") or state["phase"] != "question":
+                        raise ValueError("请先选定讨论问题")
+                    discussion = assemble(fs, state, discussion, offset)
+                    record.update(discussion=discussion, submission_id=digest([ticket, discussion]))
+                if survey is not None:
+                    record.update(survey=survey, submission_id=digest([ticket, survey]))
+                if material is not None:
+                    if state["phase"] not in ("acquire", "material"):
+                        raise ValueError("当前没有待接收的取材请求")
+                    record.update(material=material, submission_id=digest([ticket, material]))
                 if fs.exists(pending) and fs.read(pending) != record:
                     raise ValueError("此轮已有待处理输入")
                 fs.write(pending, record)
             if snap.interrupts and fs.exists(pending):
                 state = invoke(graph, settings, Command(resume=pending)).values
+            if config.get("chat") and (not before or before["seq"] != state["seq"]):
+                conversations.boundary(fs, before, state)
             Session(fs, model, config).project(state)
             return state

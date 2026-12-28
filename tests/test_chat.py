@@ -17,7 +17,13 @@ def chat(monkeypatch, tmp_path):
     monkeypatch.setattr(runtime, "Model", lambda *_: Coach())
     monkeypatch.delenv("LEARN_CHAT_AGENT", raising=False)
     monkeypatch.delenv("LEARN_CHAT_MODEL", raising=False)
-    return lambda **payload: dispatch(payload, tmp_path)
+
+    def invoke(**payload):
+        if payload["op"] == "start":
+            payload["industry"] = False
+        return dispatch(payload, tmp_path)
+
+    return invoke
 
 
 def send(chat, response, text):
@@ -30,7 +36,7 @@ def test_chat_is_a_relay(chat, tmp_path):
     assert fs.read("session.json")["provider"] == "codex"
     assert fs.read("article.md") == "试茶水温"
     assert first["phase"] == "plan"
-    assert set(first) == {"session", "ticket", "message", "phase", "ok", "current", "next"}
+    assert set(first) == {"session", "ticket", "guidance", "phase", "ok", "current", "next"}
     s = send(chat, first, "开始")
     assert s["current"] == "Q01"
     assert chat(op="resume", session=s["session"]) == s
@@ -38,12 +44,12 @@ def test_chat_is_a_relay(chat, tmp_path):
     answer = '原文未改\n换行 $HOME ; "你好"'
     reply = send(chat, s, answer)
     assert fs.read("questions/Q01/R01/cognition.md") == answer
-    assert reply["message"] == fs.last_event()["prompt"]
+    assert reply["guidance"]["review"]["decision"] == "converge" and "message" not in reply
     assert reply["current"] == "Q02"
     pause = send(chat, reply, "今天先到这儿")
-    assert pause["message"] == "已暂停，学习进度已保存。"
+    assert pause["next"] == "paused"
     restored = chat(op="resume", session=s["session"])
-    assert restored["current"] == "Q02" and "如何验证" in restored["message"]
+    assert restored["current"] == "Q02" and "如何验证" in restored["guidance"]["focus"]["topic"]
     assert len(chat(op="list")["sessions"]) == 1
     closed = send(chat, restored, "结束学习")
     assert closed["next"] == "stop" and closed["ticket"] is None
@@ -108,3 +114,20 @@ def test_swap_adapter(monkeypatch, tmp_path):
     monkeypatch.setattr(agents, "entry_points", lambda **kw: [SimpleNamespace(load=fn)])
     m = Model(Files(tmp_path), {"provider": "example", "model": "custom"})
     assert m.complete("data") == "data_custom"
+
+
+def test_codex_rate_limit_retries_once(monkeypatch):
+    calls = []
+    monkeypatch.setattr(agents.shutil, "which", lambda _: "/path/to/codex")
+    monkeypatch.setattr(agents.time, "sleep", calls.append)
+
+    def limited(args, **kw):
+        calls.append("call")
+        return subprocess.CompletedProcess(
+            args, 1, "", "ERROR: exceeded retry limit, last status: 429 Too Many Requests"
+        )
+
+    monkeypatch.setattr(agents.subprocess, "run", limited)
+    with pytest.raises(RuntimeError, match="限流"):
+        agents.codex("test", "default")
+    assert calls == ["call", 15, "call"]

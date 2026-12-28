@@ -1,125 +1,97 @@
+"""Fixed LangGraph execution topology. The project's learning graph is mutable state."""
+
 from langgraph.graph import END, START, StateGraph
 
 from .contracts import State
-from .planning import Planning
+from .core import core_loop
+from .curriculum import Curriculum, choose
+from .material import Material
 from .session import Session, wait_for_user
-from .verification import Verification
-
-
-def chain(graph, names, start=START, end=END):
-    for name in names:
-        graph.add_edge(start, name)
-        start = name
-    graph.add_edge(start, end)
-
-
-def steps(obj, *names):
-    g = StateGraph(State)
-    for name in names:
-        g.add_node(name, getattr(obj, name))
-    chain(g, names)
-    return g.compile()
-
-
-def planning(p):
-    g = StateGraph(State)
-    roles = ["author", "learner", "research"]
-    for role in roles:
-        g.add_node(role, p.perspective(role))
-        g.add_edge(START, role)
-    for name in ["merge_candidates", "define_criteria", "map_coverage"]:
-        g.add_node(name, getattr(p, name))
-    g.add_edge(roles, "merge_candidates")
-    chain(g, ["define_criteria", "map_coverage"], "merge_candidates")
-    return g.compile()
-
-
-def verification(v):
-    g = StateGraph(State)
-    for name in (
-        "capture_answer",
-        "extract_claims",
-        "plan_checks",
-        "collect_evidence",
-        "judge_claims",
-    ):
-        g.add_node(name, getattr(v, name))
-    g.add_edge(START, "capture_answer")
-    g.add_conditional_edges(
-        "capture_answer",
-        lambda s: (
-            END
-            if s["action"] == "after"
-            else ("plan_checks" if s["action"] == "review" else "extract_claims")
-        ),
-        ["plan_checks", "extract_claims", END],
-    )
-    chain(g, ["plan_checks", "collect_evidence", "judge_claims"], "extract_claims")
-    return g.compile()
+from .strategies import EDITS
 
 
 def build(fs, model, config, saver):
-    p = Planning(fs, model, config)
-    v = Verification(fs, model, config)
-    session = Session(fs, model, config)
     graph = StateGraph(State)
-    graph.add_node(
-        "read_material",
-        steps(p, "extract_units", "read_units", "audit_coverage", "merge_structure"),
-    )
-    graph.add_node("plan_questions", planning(p))
-    graph.add_node("verify_answer", verification(v))
-    graph.add_node(
-        "assess_understanding",
-        steps(v, "map_criteria", "measure_progress", "check_blockers", "route_round"),
-    )
-    graph.add_node("archive_round", v.archive_round)
-    graph.add_node("wait", wait_for_user)
-    for name in ("interpret", "select_next", "summarize", "publish"):
-        graph.add_node(name, getattr(session, name))
+    session = Session(fs, model, config)
+    material = Material(fs, config)
+    book = Curriculum(fs, model, config)
+    entry = "index_book" if config.get("kind") == "book" else "core_loop"
 
-    def route(s):
-        return {
-            "goal": "plan_questions",
-            "ask": "plan_questions",
-            "refresh": "read_material",
-            "answer": "verify_answer",
-            "review": "verify_answer",
-            "show": "publish",
-            "paused": "publish",
-        }.get(s["action"], "select_next")
+    for name in ("request_material", "inspect_material"):
+        graph.add_node(name, getattr(material, name))
+    for name in ("interpret", "summarize", "publish"):
+        graph.add_node(name, getattr(session, name))
+    graph.add_node("wait", wait_for_user)
+    graph.add_node("index_book", book.index)
+    graph.add_node("learning_graph", book.strategy)
+    graph.add_node("select_unit", choose)
+    graph.add_node("prepare_unit", book.prepare)
+    unit_config = {k: v for k, v in config.items() if k not in ("kind", "mode")}
+    graph.add_node("core_loop", core_loop(fs, model, unit_config))
+    graph.add_node("commit_unit", book.commit)
 
     def boundary(s):
         return END if s["action"] == "end" else "wait"
 
+    def route(s):
+        if s["phase"] == "industry":
+            return "core_loop"
+        if s["action"] == "refresh":
+            return "request_material"
+        if s["action"] == "inspect":
+            return "inspect_material"
+        if s["action"] == "accepted":
+            return entry
+        if s["action"] in ("show", "paused", "industry"):
+            return "publish"
+        if s.get("curriculum") and s["action"] in EDITS | {"goal", "ask"}:
+            return "learning_graph"
+        return "core_loop"
+
+    def after_core(s):
+        if s.get("curriculum") and s.get("unit_base"):
+            return "commit_unit"
+        return "summarize" if s["phase"] == "done" else "publish"
+
+    def dispatch(s):
+        return s["dispatch"]
+
     graph.add_conditional_edges(
         START,
-        lambda s: boundary(s) if s.get("restore") else "read_material",
-        ["read_material", "wait", END],
+        lambda s: boundary(s) if s.get("restore") else "request_material",
+        ["request_material", "wait", END],
     )
-    graph.add_edge("read_material", "plan_questions")
     graph.add_conditional_edges(
-        "plan_questions",
-        lambda s: "select_next" if config["direct"] and s["version"] == 1 else "publish",
-        ["publish", "select_next"],
+        "request_material",
+        lambda s: "publish" if s["phase"] == "acquire" else "inspect_material",
+        ["publish", "inspect_material"],
     )
+    graph.add_conditional_edges(
+        "inspect_material",
+        lambda s: "publish" if s["phase"] == "material" else entry,
+        ["publish", entry],
+    )
+    graph.add_edge("index_book", "learning_graph")
+    graph.add_conditional_edges("learning_graph", dispatch, ["select_unit", "publish"])
+    graph.add_conditional_edges("select_unit", dispatch, ["prepare_unit", "summarize"])
+    graph.add_conditional_edges("prepare_unit", dispatch, ["core_loop", "commit_unit"])
+    graph.add_conditional_edges("core_loop", after_core, ["commit_unit", "summarize", "publish"])
+    graph.add_conditional_edges(
+        "commit_unit", dispatch, ["select_unit", "learning_graph", "summarize", "publish"]
+    )
+    graph.add_edge("summarize", "publish")
+    graph.add_conditional_edges("publish", boundary, ["wait", END])
     graph.add_edge("wait", "interpret")
     graph.add_conditional_edges(
         "interpret",
         route,
-        ["plan_questions", "read_material", "verify_answer", "publish", "select_next"],
+        [
+            "publish",
+            "core_loop",
+            "inspect_material",
+            "request_material",
+            "index_book",
+            "learning_graph",
+        ],
     )
-    graph.add_conditional_edges(
-        "select_next",
-        lambda s: "summarize" if s["phase"] == "done" else route(s),
-        ["summarize", "verify_answer", "publish"],
-    )
-    graph.add_conditional_edges(
-        "verify_answer",
-        lambda s: "select_next" if s["action"] == "after" else "assess_understanding",
-        ["select_next", "assess_understanding"],
-    )
-    chain(graph, ["archive_round"], "assess_understanding", "select_next")
-    graph.add_edge("summarize", "publish")
-    graph.add_conditional_edges("publish", boundary, ["wait", END])
     return graph.compile(checkpointer=saver)

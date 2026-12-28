@@ -5,11 +5,15 @@ from pydantic import BaseModel, Field, StringConstraints
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
-class State(TypedDict, total=False):
+class CoreState(TypedDict, total=False):
     seq: int
     version: int
     source: int
+    origin: str
+    previous_source: int
+    limited: bool
     goal: str
+    queries: list[str]
     extra: list
     deck: dict
     archive: dict
@@ -26,6 +30,21 @@ class State(TypedDict, total=False):
     result: str
     seed_used: bool
     restore: bool
+    dispute: str
+    lesson_path: str
+    discussion: str
+    last_sync: str
+    logged_through: dict[str, int]
+    unit_base: str
+    unit_input: dict
+    auto_start: bool
+
+
+class State(CoreState, total=False):
+    curriculum: dict
+    progress: dict
+    cursor: dict
+    dispatch: str
 
 
 class Note(BaseModel):
@@ -77,6 +96,7 @@ class Help(BaseModel):
 
 
 class Claim(BaseModel):
+    kind: Literal["material", "inference", "example", "transfer", "external"] = "material"
     quote: Text
     meaning: Text
     change: Text
@@ -86,6 +106,7 @@ class Claim(BaseModel):
 
 
 class Analysis(BaseModel):
+    request: Literal["none", "hint", "explain"] = "none"
     claims: list[Claim]
     terms: list[Text]
     searches: list[Text] = Field(default_factory=list, max_length=2)
@@ -96,8 +117,18 @@ class Citation(BaseModel):
     excerpt: Text
 
 
+class Teaching(BaseModel):
+    objection: str = ""
+    connection: str = ""
+    explanation: Text
+    citation: Citation
+    followup: str = ""
+
+
 class Finding(BaseModel):
+    basis: Literal["evidence", "reasoning"] = "evidence"
     index: int
+    quote: Text
     verdict: Literal["supported", "contradicted", "partial", "unresolved", "non_factual"]
     reason: Text
     citations: list[Citation]

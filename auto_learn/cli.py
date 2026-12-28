@@ -8,6 +8,7 @@ from uuid import uuid4
 from .runtime import create, run
 from .session import CONTROL, parse
 from .storage import Files
+from .strategies import STRATEGIES
 
 
 def parser():
@@ -17,6 +18,8 @@ def parser():
     new = subs.add_parser("new", help="导入材料，生成计划")
     new.add_argument("source", help="本地文件或目录、公开 HTTPS 网页或 GitHub 仓库")
     new.add_argument("--id", default=uuid4().hex[:10])
+    new.add_argument("--kind", choices=["book", "article"])
+    new.add_argument("--mode", choices=list(STRATEGIES))
     new.add_argument("--goal", default="")
     new.add_argument("-q", "--question", action="append", dest="questions", default=[])
     new.add_argument("--seed", default="", help="已有认知")
@@ -58,6 +61,10 @@ def main():
         sys.exit("任务名只能包含文字、数字、下划线或短横线")
     root = args.root / args.id
     if args.cmd == "new":
+        if args.mode or (not args.kind and args.source.lower().endswith(".epub")):
+            args.kind = "book"
+        if args.mode in ("goal", "question") and not (args.goal or args.questions):
+            sys.exit("请提供目标或问题")
         if args.web and not os.getenv("BRAVE_API_KEY"):
             sys.exit("--web 需要 BRAVE_API_KEY")
         if not args.source.startswith("https://"):

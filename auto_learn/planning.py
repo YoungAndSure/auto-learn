@@ -5,16 +5,25 @@ from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 
 from .contracts import Ideas, Map, Note, Plan
-from .sources import Reader, terms
+from .sources import terms
 from .storage import encode
 
 
-def source(s):
+def root_source(s):
     return f"sources/S01/v{s['source']}"
 
 
+def source(s):
+    return s.get("unit_base") or root_source(s)
+
+
+def questions(s, config):
+    return s.get("unit_input", {}).get("questions", config["questions"] + s["extra"])
+
+
 def plan(s):
-    return f"plans/v{s['version']}"
+    prefix = s["unit_base"] + "/" if s.get("unit_base") else ""
+    return f"{prefix}plans/v{s['version']}"
 
 
 def fresh(question, origins, criteria, why, **fields):
@@ -44,10 +53,6 @@ def require_refs(ids, allowed):
 class Planning:
     def __init__(self, fs, ai, config):
         self.fs, self.ai, self.config = fs, ai, config
-
-    def extract_units(self, s):
-        Reader(self.fs, source(s)).read(self.config["source"])
-        return {}
 
     def read_units(self, s):
         base = source(s)
@@ -126,22 +131,44 @@ class Planning:
         def build(s):
             material = self.fs.read(source(s) + "/map.json")
             payload = {"material": material}
+            if role == "learner":
+                payload.update(s.get("unit_input", {}))
+            if s.get("limited"):
+                payload["scope"] = (
+                    "用户只分析收到的片段。只依据该范围出题，不推断缺失内容，不把取材缺口设为学习题。"
+                )
             if role == "author":
                 payload["anchors"] = {
                     uid: self.fs.read(f"{source(s)}/units/{uid}.json")["anchors"]
                     for line in material["lines"]
                     for uid in line["sources"]
                 }
-            if role != "author":
+            if role == "learner":
                 payload.update(
                     goal=s["goal"],
-                    questions=self.config["questions"] + s["extra"],
+                    questions=questions(s, self.config),
                     background=self.config["context"],
+                    seed="" if s.get("seed_used") else self.config["seed"],
+                    progress=[
+                        {
+                            "question": q["prompt"],
+                            "status": q["status"],
+                            "confirmed": [
+                                m["quote"] for m in q["marks"].values() if m["status"] == "met"
+                            ],
+                            "latest": self.fs.read(q["history"][-1] + "/cognition.md")[:1200]
+                            if q["history"]
+                            else "",
+                            "remaining": q["next"] if q["status"] != "converged" else "",
+                        }
+                        for q in s["deck"].values()
+                    ],
                 )
             task = {
                 "author": "独立还原作者最想回答的几个问题，覆盖每条主线。explicit 仅表示作者明说，推断设为 false。每题必须附来源。明说需附 anchors 中的对应原话 excerpt。不要引入未提及的议题。",
-                "learner": "从用户目标和疑惑提取可迁移、可观察的能力问题，缺省目标时围绕理解材料。不把疑问当断言。",
-                "research": "找出必要前提、证据缺口、替代解释或最小应用题，理由说明它影响什么。",
+                "learner": "比较用户目标、疑惑、初始认知 seed 与进度 progress。依据原话、已证实能力和剩余疑点，"
+                "找出最值得验证的理解差距、必要前提或应用问题，reason 说明依据。缺省目标时围绕理解材料。"
+                "不要把疑问当断言、猜测当掌握，也不要重复考查已掌握部分。没有认知记录就保留未知。",
             }[role]
             valid = {u for line in material["lines"] for u in line["sources"]}
 
@@ -154,6 +181,9 @@ class Planning:
             out = self.ai.ask(
                 role, Ideas, task + " 产生少量问题，不剧透，sources 填 S 编号。", payload, validate
             )
+            if role == "learner":
+                for item in out["items"]:
+                    item.update(explicit=False, excerpt="")
             if role == "author":
                 for item in out["items"]:
                     if not item["excerpt"] or not any(
@@ -169,7 +199,7 @@ class Planning:
     def merge_candidates(self, s):
         base = plan(s)
         candidates = {}
-        for role in ("author", "learner", "research"):
+        for role in ("author", "learner", "industry"):
             for i, item in enumerate(self.fs.read(f"{base}/candidates/{role}.json"), 1):
                 candidates[role[0].upper() + str(i)] = item
         for i, line in enumerate(self.fs.read(source(s) + "/map.json")["lines"], 1):
@@ -184,7 +214,7 @@ class Planning:
                     "explicit": False,
                     "reason": "补齐未覆盖主线",
                 }
-        for i, q in enumerate(self.config["questions"] + s["extra"], 1):
+        for i, q in enumerate(questions(s, self.config), 1):
             candidates[f"U{i}"] = {"prompt": q, "sources": [], "reason": "用户原话"}
         self.fs.write(base + "/candidates.json", candidates)
         return {}
@@ -197,11 +227,26 @@ class Planning:
             used = set()
             for i, q in enumerate(out["questions"], 1):
                 require_refs(q["origins"], candidates)
+                if any(k.startswith("I") for k in q["origins"]) and (
+                    q["prompt"].count("？") + q["prompt"].count("?") > 1
+                ):
+                    raise ValueError("含业界视角的题只问一个关键问题，不拼接多个追问")
                 if any(
                     n < 1 or n >= i or out["questions"][n - 1]["optional"] for n in q["requires"]
                 ):
                     raise ValueError("requires 只能引用前面的必修题，使用从 1 开始的整数")
+                if not q["optional"] and all(
+                    k.startswith("I") and candidates[k]["discussion"] for k in q["origins"]
+                ):
+                    raise ValueError("仅来自社区讨论的题只能备选")
                 used.update(q["origins"])
+            relevant = {
+                k for k, v in candidates.items() if k.startswith("I") and not v["discussion"]
+            }
+            if relevant and not relevant.intersection(used):
+                raise ValueError(
+                    "至少合并一个有材料依据、与目标相关的业界问题，保留 I 编号，可备选"
+                )
             if not any(k.startswith("A") for k in used) or not any(
                 not q["optional"] for q in out["questions"]
             ):
@@ -212,18 +257,35 @@ class Planning:
         result = self.ai.ask(
             "plan",
             Plan,
-            "生成精简学习路径。goal 优先遵从用户目标，否则拟定可验证目标。合并同义问题，保留候选编号 origins，"
-            "A 作者 L 学习者 R 研究者 U 用户原话。所有 U 都要保留，除非目标明确排除均为核心。"
+            "生成精简学习路径。有 objective 时只为当前单元拆题，以它为本次学习范围。prior_evidence 是已核验的原话，避免重复提问，注意适用边界。goal 优先遵从用户目标，否则拟定可验证目标。合并同义问题，保留候选编号 origins，"
+            "A 作者 L 学习者 I 业界 U 用户原话。所有 U 都要保留，除非目标明确排除均为核心。"
+            "优先选出用户理解缺口、作者主线、业界重要关注点的交集。若存在有原始依据的 I 题，至少保留一个"
+            "相关 I 编号，优先并入已有题，也可备选。仅源于讨论 discussion 的题只能备选。"
+            "业界资料仅用于选题，验收只考材料能回答的部分，尊重 boundary，不要求掌握外部观点或材料空白。"
+            "每题只问一个关键问题。合并只合并同一能力，不串联多个追问，不预设材料已解决某个问题。"
+            "优先让用户用材料证据检验自己的理解，尤其只覆盖部分时问能推出什么。不要另加数字、场景、"
+            "故障诊断等题外要求。why 区分材料原话和推断，只有经核对的作者原文才可称为作者明说。"
+            "结合 progress 保留仍有效的已掌握题，避免换种问法重考。没有证据不要虚构用户的水平。"
             "作者主线至少一题，外围问题 optional=true。短文聚焦一两道核心题，推断出的边角反例一律放在备选。不要重复提问。一般 1–4 道核心题，可一题解决时别拆。"
+            "不预设用户已通读材料。题目能从已有经验切入，不把找原句、背术语、列举细节作为达标条件。"
+            "除非用户明确要练习查证，举证由教练完成，用户解释关键事实或因果即可。"
             "每题 criteria 写 1–3 个必要且能通过回答核实的能力；boundary 写不展开什么。"
             "requires 仅填必须先学的前面核心题序号（从 1 起），无则 []。有旧题时尽量原样保留仍适用的题干和条件。"
             "已有认知 seed 明确回答了哪题就在 seed_question 填序号，否则填 0。",
             {
                 "goal": s["goal"],
                 "context": self.config["context"],
+                **s.get("unit_input", {}),
                 "candidates": candidates,
+                **(
+                    {"scope": "只分析当前片段，禁止把材料缺失当成考题。"}
+                    if s.get("limited")
+                    else {}
+                ),
                 "seed": "" if s.get("seed_used") else self.config["seed"],
-                "previous": [(q["prompt"], q["criteria"]) for q in s["deck"].values()],
+                "progress": [
+                    {k: q[k] for k in ("prompt", "criteria", "status")} for q in s["deck"].values()
+                ],
             },
             validate,
         )
@@ -238,8 +300,8 @@ class Planning:
         archive = deepcopy(s["archive"])
         deck, links = {}, {}
         review = []
-        if s["action"] == "refresh":
-            oldbase = source({**s, "source": s["source"] - 1})
+        if s["deck"] and s["action"] in ("refresh", "accepted"):
+            oldbase = source({**s, "source": s.get("previous_source", s["source"] - 1)})
             previous = {
                 u["id"]: u["hash"] for u in self.fs.read(oldbase + "/manifest.json")["units"]
             }
@@ -264,7 +326,7 @@ class Planning:
                 if match
                 else fresh(item["prompt"], item["origins"], item["criteria"], item["why"])
             )
-            if match and s["action"] == "refresh":
+            if match and s["action"] in ("refresh", "accepted"):
                 used = set(q["refs"])
                 for mark in q["marks"].values():
                     checks = self.fs.read(mark["record"] + "/checks.json")
@@ -280,6 +342,9 @@ class Planning:
                     or any(current.get(uid) != previous.get(uid) for uid in used)
                     or any(k in review for k in required)
                 ):
+                    q.pop("teaching", None)
+                    q.pop("discrepancies", None)
+                    q.pop("blocker", None)
                     q.update(status="ready", marks={}, next="", stalls=0)
                     review.append(key)
             q.update(**{**item, "requires": required}, refs=refs)

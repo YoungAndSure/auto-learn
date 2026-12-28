@@ -128,14 +128,17 @@ def fetch(url, limit=12 * MIB, *, explicit=False):
     raise ValueError("重定向次数过多")
 
 
-def html(data):
+def html(data, headings=False):
     soup = BeautifulSoup(data, "html.parser")
     for item in soup.select("script, style, noscript, nav, footer, svg"):
         item.decompose()
+    if headings:
+        for tag in soup.select("h1,h2,h3,h4,h5,h6"):
+            tag.replace_with("#" * int(tag.name[1]) + " " + tag.get_text(" ", strip=True))
     return (soup.find("article") or soup.find("main") or soup).get_text("\n", strip=True)
 
 
-def epub(data):
+def epub(data, headings=False):
     with zipfile.ZipFile(io.BytesIO(data)) as z:
         if sum(x.file_size for x in z.infolist()) > 200 * MIB:
             raise ValueError("EPUB 解压后超过 200 MB")
@@ -146,7 +149,7 @@ def epub(data):
         for entry in package.findall(".//{*}itemref"):
             href = unquote(items[entry.get("idref")])
             member = posixpath.normpath(posixpath.join(posixpath.dirname(path), href))
-            yield href, html(z.read(member))
+            yield href, html(z.read(member), headings)
 
 
 def excluded(name):
@@ -161,9 +164,9 @@ def excluded(name):
     )
 
 
-def split(text, size=6500):
+def split(text, size=6500, first_line=1):
     start = 0
-    line = 1
+    line = first_line
     while start < len(text):
         end = min(len(text), start + size)
         if end < len(text):
@@ -178,7 +181,8 @@ def split(text, size=6500):
 
 
 class Reader:
-    def __init__(self, fs, base):
+    def __init__(self, fs, base, book=False):
+        self.book = book
         self.fs, self.base = fs, base
         self.units = []
         self.exclusions = []
@@ -188,12 +192,20 @@ class Reader:
     def add(self, location, text):
         if not text.strip():
             self.failures.append(f"{location} 无文本，可能需要 OCR")
+            return
+        if self.book:
+            from .book import add_sections
+
+            return add_sections(self, location, text)
         for lines, chunk in split(text):
-            uid = f"S{len(self.units) + 1:05}"
-            key = self.fs.write(f"{self.base}/units/{uid}.txt", chunk)
-            self.units.append(
-                {"id": uid, "at": f"{location} {lines}", "ref": key, "hash": digest(chunk)}
-            )
+            self.append(location, lines, chunk)
+
+    def append(self, location, lines, chunk, **metadata):
+        uid = f"S{len(self.units) + 1:05}"
+        key = self.fs.write(f"{self.base}/units/{uid}.txt", chunk)
+        self.units.append(
+            {**metadata, "id": uid, "at": f"{location} {lines}", "ref": key, "hash": digest(chunk)}
+        )
 
     def code(self, name, size, read):
         if excluded(name) or size > MIB:
@@ -274,22 +286,34 @@ class Reader:
             data = fetch(source, 50 * MIB, explicit=True) if url else name.read_bytes()
             ext = name.suffix.lower()
             if ext == ".pdf" or data.startswith(b"%PDF"):
-                for number, page in enumerate(PdfReader(io.BytesIO(data)).pages, 1):
+                pdf = PdfReader(io.BytesIO(data))
+                destinations = {}
+                if self.book:
+                    from .book import bookmarks
+
+                    destinations = bookmarks(pdf)
+                for number, page in enumerate(pdf.pages, 1):
                     try:
                         text = page.extract_text() or ""
                     except Exception as e:  # noqa: BLE001 - preserve a book even if a page fails
                         self.failures.append(f"第 {number} 页 {type(e).__name__}")
                         continue
+                    start = len(self.units)
                     self.add(f"第 {number} 页", text)
+                    if number in destinations and len(self.units) > start:
+                        self.units[start]["bookmark"] = destinations[number]
             elif ext == ".epub" or (url and data.startswith(b"PK")):
-                for member, text in epub(data):
+                for member, text in epub(data, self.book):
                     self.add(member, text)
             elif ext in {".html", ".htm"} or url:
-                self.add(source, html(data))
+                self.add(source, html(data, self.book))
             else:
                 self.add(name.name, data.decode("utf-8-sig"))
+        self.save(source)
+
+    def save(self, source):
         self.fs.write(
-            key,
+            self.base + "/manifest.json",
             {
                 "source": source,
                 "revision": self.revision,
