@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1150" viewBox="0 0 1080 1150" role="img" aria-labelledby="title desc">
-  <title id="title">Auto Learn · 从一个问题出发，学到能讲清楚。</title>
-  <desc id="desc">用你的目标、作者的论点和业界实践找问题。你说出当前理解，AI 查证事实、指出差异并讲解，你再用自己的话表达。还有疑问就继续讨论，核心问题讲清楚就往下走。学习路线可以动态调整，进度和复盘记录保存在本地。</desc>
-  <rect width="1080" height="1150" fill="#f8f6ed"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1280" viewBox="0 0 1080 1280" role="img" aria-labelledby="title desc">
+  <title id="title">Auto Learn · 外层控制学习进度，内层围绕问题循环学习</title>
+  <desc id="desc">进度控制从动态学习图选出一个单元，交给核心循环。问题拆解结合学习者、作者和业界三个视角。教学围绕一道题自由讨论、查证和修正理解。进度检查把讨论与问题清单对照，找到缺口就继续教学，讲清楚就换下一题。单元进度写回学习图，由外层决定下一步。</desc>
+  <rect width="1080" height="1280" fill="#f8f6ed"/>
   <g font-family="'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" fill="#123f36">
     <!-- A conversation that returns to the same question. -->
     <g transform="translate(76 72)">
@@ -20,90 +20,89 @@
       <text x="624" y="81">文章</text><text x="770" y="81">书籍</text><text x="929" y="81">代码仓库</text>
     </g>
 
-    <path d="M620 183 Q783 168 939 183 L933 198 Q782 188 620 202Z" fill="#d4ed78"/>
-    <text x="540" y="187" text-anchor="middle" font-size="54" font-weight="700">从一个问题出发，学到能讲清楚。</text>
+    <path d="M620 177 Q783 162 939 177 L933 192 Q782 182 620 196Z" fill="#d4ed78"/>
+    <text x="540" y="181" text-anchor="middle" font-size="54" font-weight="700">从一个问题出发，学到能讲清楚。</text>
 
-    <!-- Three perspectives converge on one question. -->
-    <g text-anchor="middle">
-      <g font-size="22" font-weight="600" fill="#397563">
-        <text x="202" y="263">你的目标</text><text x="540" y="263">作者的主张</text><text x="878" y="263">业界的实践</text>
-      </g>
-      <g font-size="27" font-weight="600">
-        <text x="202" y="308">我还没想通什么？</text><text x="540" y="308">作者想解决什么？</text><text x="878" y="308">同行在关注什么？</text>
-      </g>
-    </g>
-    <path d="M202 332 V342 Q202 357 217 357 H863 Q878 357 878 342 V332 M540 332V380" fill="none" stroke="#628d76" stroke-width="3" stroke-linecap="round"/>
-    <path d="M531 375L540 387L549 375Z" fill="#397563"/>
-
-    <!-- One question, repeated dialogue and evidence checks. -->
-    <rect x="32" y="393" width="1016" height="449" rx="36" fill="#123f36"/>
-    <path d="M434 439V796" stroke="#477062" stroke-width="1.5"/>
-    <g transform="translate(232 556)">
-      <circle r="111" fill="#1b5146"/>
-      <g stroke="#daf689" stroke-width="5" fill="none" stroke-linejoin="round" stroke-linecap="round">
-        <path d="M-120 -7A120 120 0 0 1 93 -76L96 -99M93 -76L69 -78"/>
-        <path d="M120 7A120 120 0 0 1 -93 76L-96 99M-93 76L-69 78"/>
-      </g>
-      <path d="M-61 -65H13Q32 -65 32 -46V-4Q32 15 13 15H-28L-57 38V15H-61Q-80 15 -80 -4V-46Q-80 -65 -61 -65Z" fill="#fff9e9"/>
-      <g fill="#245647"><circle cx="-50" cy="-25" r="5.5"/><circle cx="-25" cy="-25" r="5.5"/><circle cy="-25" r="5.5"/></g>
-      <path d="M-6 -8H64Q84 -8 84 12V48Q84 67 65 67H62V87L34 67H-6Q-26 67 -26 48V12Q-26 -8 -6 -8Z" fill="#daf689" stroke="#1b5146" stroke-width="7" stroke-linejoin="round"/>
-      <path d="M29 4Q31 26 54 29Q31 32 29 54Q26 32 4 29Q26 26 29 4Z" fill="#123f36"/>
-    </g>
-    <g text-anchor="middle">
-      <text x="233" y="742" font-size="35" font-weight="700" fill="#fff9e9">一次聊透一个问题</text>
-      <text x="233" y="788" font-size="22" fill="#c5e2d2">可以追问、质疑，也能聊到材料之外</text>
+    <!-- The outer controller owns the route, not the individual questions. -->
+    <rect x="26" y="229" width="1028" height="939" rx="38" fill="#e2edde" stroke="#bfd2bb" stroke-width="2"/>
+    <rect x="65" y="264" width="87" height="43" rx="21" fill="#185747"/>
+    <text x="108" y="294" text-anchor="middle" font-size="23" font-weight="600" fill="#fffef4">外层</text>
+    <text x="172" y="300" font-size="40" font-weight="700">进度控制</text>
+    <text x="364" y="297" font-size="28" fill="#336555">下一步学什么？</text>
+    <g font-size="24">
+      <text x="69" y="365">按目录、知识关系、目标或问题</text>
+      <text x="69" y="403">规划路线，按进度选择学习单元。</text>
+      <text x="69" y="449">核心问题讲清后，再进下一单元。</text>
     </g>
 
-    <g fill="none" stroke="#92bba7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M491 479V551 M484 543L491 551L498 543 M491 605V678 M484 670L491 678L498 670"/>
-      <path d="M858 707H955Q990 707 990 672V486Q990 451 955 451H846" stroke-dasharray="6 8"/>
-      <path d="M855 443L844 451L855 459"/>
+    <!-- A small example of a mutable learning graph. -->
+    <text x="732" y="298" text-anchor="middle" fill="#336555" font-size="23" font-weight="600">动态学习图</text>
+    <g fill="none" stroke="#528471" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M554 365H649 M639 356L649 365L639 374 M808 365H912 M902 356L912 365L902 374"/>
+      <path d="M695 394V417Q695 438 719 438H745Q769 438 769 417V398 M760 406L769 396L778 406"/>
+    </g>
+    <circle cx="530" cy="365" r="24" fill="#246351"/>
+    <path d="M519 365L527 373L542 356" fill="none" stroke="#f4ffdb" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="656" y="335" width="152" height="60" rx="30" fill="#d7f579" stroke="#246351" stroke-width="3"/>
+    <circle cx="944" cy="365" r="23" fill="#f8f6ed" stroke="#528471" stroke-width="3"/>
+    <g text-anchor="middle" font-size="22" font-weight="600">
+      <text x="530" y="423" fill="#416c60">上一单元</text>
+      <text x="732" y="374" font-size="25">当前单元</text>
+      <text x="944" y="423" fill="#416c60">下一单元</text>
+      <text x="732" y="473" fill="#416c60">补前置知识再返回</text>
+    </g>
+
+    <!-- The two crossings distinguish selecting a unit from reporting progress. -->
+    <path d="M111 473V535" stroke="#246351" stroke-width="4"/>
+    <path d="M100 524L111 541L122 524Z" fill="#246351"/>
+    <text x="136" y="512" font-size="23" font-weight="600" fill="#246351">选定一节或一个专题</text>
+    <path d="M922 996H970Q1003 996 1003 963V515Q1003 490 978 490H880Q854 490 854 464V382" fill="none" stroke="#246351" stroke-width="4"/>
+    <path d="M843 391L854 374L865 391Z" fill="#246351"/>
+    <rect x="978" y="630" width="50" height="222" rx="24" fill="#e2edde"/>
+    <g text-anchor="middle" font-size="23" font-weight="600" fill="#246351">
+      <text x="1003" y="665">写</text><text x="1003" y="698">回</text><text x="1003" y="731">单</text>
+      <text x="1003" y="764">元</text><text x="1003" y="797">进</text><text x="1003" y="830">度</text>
+    </g>
+
+    <!-- The same inner loop runs on a standalone article and on each book unit. -->
+    <rect x="60" y="548" width="886" height="586" rx="31" fill="#123f36"/>
+    <rect x="97" y="580" width="87" height="43" rx="21" fill="#daf689"/>
+    <text x="140" y="610" text-anchor="middle" font-size="23" font-weight="600">内层</text>
+    <text x="204" y="616" fill="#fffdf5" font-size="40" font-weight="700">核心循环</text>
+    <text x="398" y="613" fill="#bcdacb" font-size="28">这个问题理解到哪一步了？</text>
+    <path d="M98 653H906" stroke="#477062" stroke-width="2"/>
+
+    <g fill="none" stroke="#a4c9b2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M128 751V813 M120 805L128 813L136 805 M128 892V951 M120 943L128 951L136 943"/>
     </g>
     <g fill="#daf689">
-      <circle cx="491" cy="451" r="20"/><circle cx="491" cy="578" r="20"/><circle cx="491" cy="706" r="20"/>
+      <circle cx="128" cy="715" r="28"/><circle cx="128" cy="853" r="28"/><circle cx="128" cy="991" r="28"/>
     </g>
-    <g font-family="'Avenir Next',Arial,sans-serif" font-size="23" font-weight="700" text-anchor="middle">
-      <text x="491" y="459">1</text><text x="491" y="586">2</text><text x="491" y="714">3</text>
+    <g font-family="'Avenir Next',Arial,sans-serif" font-size="25" font-weight="600" text-anchor="middle">
+      <text x="128" y="724">01</text><text x="128" y="862">02</text><text x="128" y="1000">03</text>
     </g>
-    <g font-size="26" font-weight="600" fill="#daf689">
-      <text x="531" y="460">你说出自己的理解</text>
-      <text x="531" y="587">AI 核对事实，讲清差异</text>
-      <text x="531" y="715">你修正或验证理解</text>
+    <g font-size="30" font-weight="600" fill="#daf689">
+      <text x="175" y="726">问题拆解</text>
+      <text x="175" y="864">教学</text>
+      <text x="175" y="1002">进度检查</text>
     </g>
     <g font-size="24" fill="#fffdf5">
-      <text x="531" y="503">从一个判断、一点疑惑开始。</text>
-      <text x="531" y="536">没读过原文，也可以直接问。</text>
-      <text x="531" y="630">对照原文和外部证据，解释原因。</text>
-      <text x="531" y="663">卡住时，AI 会举例或直接讲解。</text>
-      <text x="531" y="758">说说哪里改变了，或换个场景试试。</text>
-      <text x="531" y="791">还有分歧，就带着新证据继续聊。</text>
-    </g>
-    <rect x="963" y="507" width="54" height="146" rx="26" fill="#25594a"/>
-    <g text-anchor="middle" fill="#d3ebd6" font-size="21" font-weight="500">
-      <text x="990" y="541">再</text><text x="990" y="573">聊</text><text x="990" y="605">一</text><text x="990" y="637">轮</text>
+      <text x="333" y="705">结合你的疑惑、作者的主张和业界关注点，</text>
+      <text x="333" y="744">列出核心问题，选一道开始。</text>
+      <text x="333" y="843">你说出理解，AI 查证、讲解或举例。</text>
+      <text x="333" y="882">你可以质疑、追问，再修正自己的判断。</text>
+      <text x="333" y="981">对照问题清单，核验你在讨论中的判断。</text>
+      <text x="333" y="1020">记录你已掌握的内容和没想通的地方。</text>
     </g>
 
-    <!-- Leave the loop once the idea transfers. -->
-    <path d="M540 842V875" stroke="#397563" stroke-width="3"/>
-    <path d="M531 870L540 882L549 870Z" fill="#397563"/>
-    <text x="540" y="932" font-size="35" font-weight="700" text-anchor="middle">核心问题讲清楚了，就往下走。</text>
-    <path d="M58 973H1022" stroke="#c8d5c6" stroke-width="2"/>
-    <g fill="none" stroke="#246953" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M57 1024H99 M64 1024Q71 1024 76 1012T89 1000"/>
-      <g fill="#d4ed78"><circle cx="58" cy="1024" r="5"/><circle cx="96" cy="1024" r="5"/><circle cx="91" cy="1000" r="5"/></g>
-      <path d="M390 996H423V1028H390Z M390 1021L400 1010L409 1019L416 1014L423 1021"/><circle cx="414" cy="1005" r="3"/>
-      <path d="M723 1004C723 995 759 995 759 1004V1024C759 1033 723 1033 723 1024Z M723 1004C723 1013 759 1013 759 1004 M723 1014C723 1023 759 1023 759 1014"/>
-    </g>
-    <g font-size="25" font-weight="600">
-      <text x="116" y="1023">路线随问题调整</text><text x="441" y="1023">按原页读图文</text><text x="777" y="1023">本地记录进度</text>
-    </g>
-    <g fill="#385e53" font-size="21">
-      <text x="53" y="1070">按章节读，也能先补前置知识，</text>
-      <text x="53" y="1102">再回到原来的问题。</text>
-      <text x="389" y="1070">看 PDF 原图和公式，</text>
-      <text x="389" y="1102">也能对照笔记和代码。</text>
-      <text x="721" y="1070">LangGraph 根据讨论更新进度，</text>
-      <text x="721" y="1102">换个会话也能继续。</text>
+    <!-- Question-level feedback returns to teaching, not to unit selection. -->
+    <path d="M128 1026V1054Q128 1084 161 1084H846Q886 1084 886 1044V886Q886 853 853 853H819" fill="none" stroke="#d7f579" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M830 843L813 853L830 863Z" fill="#d7f579"/>
+    <rect x="219" y="1057" width="536" height="54" rx="27" fill="#295849"/>
+    <text x="487" y="1093" text-anchor="middle" fill="#eaffaf" font-size="23" font-weight="600">有疑点，继续本题　·　讲清楚，换下一题</text>
+
+    <g font-size="23" font-weight="600" text-anchor="middle" fill="#315c4e">
+      <text x="540" y="1235">LangGraph 后台调度　 ·　 PDF 原页图文　 ·　 本地存档　 ·　 跨会话续学</text>
     </g>
   </g>
 </svg>
