@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1150" viewBox="0 0 1080 1150" role="img" aria-labelledby="title desc">
+  <title id="title">Auto Learn · 从一个问题出发，学到能讲清楚。</title>
+  <desc id="desc">用你的目标、作者的论点和业界实践找问题。用两杯茶为例，你提出猜想，AI 核对原文并讲解，你再修正判断。还有疑问就继续讨论，能举一反三就去下一个问题。学习路线可以动态调整，进度和复盘记录保存在本地。</desc>
+  <defs>
+    <g id="cup" stroke-linejoin="round">
+      <ellipse cx="0" cy="38" rx="77" ry="13" fill="#0b302b"/>
+      <path d="M-30 22L-27 38 Q0 48 27 38 L30 22" fill="#bbccc2"/>
+      <path d="M-68 -20 Q-64 36 0 36 Q64 36 68 -20Z" fill="#fff8e7"/>
+      <path d="M-68 -20 Q-64 36 0 36 Q35 36 52 16 Q-26 41 -46 -22Z" fill="#c8dacc"/>
+      <ellipse cy="-20" rx="68" ry="23" fill="#fffaf1"/>
+      <ellipse cy="-20" rx="60" ry="17" fill="#dfdcc6"/>
+      <ellipse cy="-17" rx="58" ry="14" fill="currentColor"/>
+      <path d="M-42 -19 Q-25 -26 1 -25 M12 -25 L20 -24" fill="none" stroke="#fff3ba" stroke-width="3" stroke-linecap="round"/>
+      <path d="M-58 -3 Q0 23 58 -3 M-52 8 Q0 30 52 8" fill="none" stroke="#4b8d7c" stroke-width="2"/>
+    </g>
+    <g id="steam" fill="none" stroke="#a8cbbb" stroke-linecap="round" stroke-width="3">
+      <path d="M-13 -55 C-27 -68 -1 -73 -14 -86 M11 -57 C-6 -75 29 -81 10 -100"/>
+    </g>
+  </defs>
+
+  <rect width="1080" height="1150" fill="#f8f6ed"/>
+  <g font-family="'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" fill="#123f36">
+    <!-- A conversation that returns to the same question. -->
+    <g transform="translate(76 72)">
+      <circle r="34" fill="#144b3e"/>
+      <path d="M16 5 A17 17 0 1 1 9 -14" stroke="#dcf883" fill="none" stroke-width="5.5" stroke-linecap="round"/>
+      <path d="M17 -8 L3 -11 L15 -23Z" fill="#dcf883"/>
+      <circle r="4" fill="#dcf883"/>
+    </g>
+    <text x="125" y="88" font-family="'Avenir Next',Arial,sans-serif" font-size="46" font-weight="600" letter-spacing="-1.7">Auto Learn</text>
+    <g transform="translate(582 72)" fill="none" stroke="#215847" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M0 -16H19L28 -7V16H0Z M18 -16V-6H28M7 1H20M7 8H17"/>
+      <path d="M136 -13Q148 -16 156 -10Q164 -16 176 -13V13Q164 10 156 16Q148 10 136 13ZM156 -10V16"/>
+      <path d="M304 -9L294 0L304 9M325 -9L335 0L325 9M319 -15L310 15"/>
+    </g>
+    <g font-size="23" font-weight="600">
+      <text x="624" y="81">文章</text><text x="770" y="81">书籍</text><text x="929" y="81">代码仓库</text>
+    </g>
+
+    <path d="M620 183 Q783 168 939 183 L933 198 Q782 188 620 202Z" fill="#d4ed78"/>
+    <text x="540" y="187" text-anchor="middle" font-size="54" font-weight="700">从一个问题出发，学到能讲清楚。</text>
+
+    <!-- Three perspectives converge on one question. -->
+    <g text-anchor="middle">
+      <g font-size="22" font-weight="600" fill="#397563">
+        <text x="202" y="263">你的目标</text><text x="540" y="263">作者的主张</text><text x="878" y="263">业界的实践</text>
+      </g>
+      <g font-size="27" font-weight="600">
+        <text x="202" y="308">我还没想通什么？</text><text x="540" y="308">作者想解决什么？</text><text x="878" y="308">同行怎么验证？</text>
+      </g>
+    </g>
+    <path d="M202 332 V342 Q202 357 217 357 H863 Q878 357 878 342 V332 M540 332V380" fill="none" stroke="#628d76" stroke-width="3" stroke-linecap="round"/>
+    <path d="M531 375L540 387L549 375Z" fill="#397563"/>
+
+    <!-- A worked example of one learning loop. -->
+    <rect x="32" y="393" width="1016" height="449" rx="36" fill="#123f36"/>
+    <path d="M434 439V796" stroke="#477062" stroke-width="1.5"/>
+    <g text-anchor="middle">
+      <text x="233" y="457" font-size="21" font-weight="600" fill="#daf689" letter-spacing="4">一则品茶笔记</text>
+      <g font-size="35" font-weight="700" fill="#fff9e9">
+        <text x="233" y="517">第二杯更好喝，</text>
+        <text x="233" y="564">是因为水温低吗？</text>
+      </g>
+      <g transform="translate(143 703)" color="#dd843a">
+        <use href="#steam"/><use href="#cup"/>
+        <path d="M-36 -51 C-48 -62 -32 -66 -38 -74" stroke="#a8cbbb" stroke-width="3" stroke-linecap="round" fill="none"/>
+      </g>
+      <g transform="translate(321 703)" color="#eaba49">
+        <path d="M-1 -54 C-15 -68 11 -75 -1 -88" stroke="#a8cbbb" stroke-width="3" stroke-linecap="round" fill="none"/>
+        <use href="#cup"/>
+      </g>
+      <g font-size="23" font-weight="600" fill="#fdf5dc">
+        <text x="143" y="791">95°C · 60 秒</text>
+        <text x="321" y="791">85°C · 30 秒</text>
+      </g>
+    </g>
+
+    <g fill="none" stroke="#92bba7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M491 479V551 M484 543L491 551L498 543 M491 605V678 M484 670L491 678L498 670"/>
+      <path d="M858 707H955Q990 707 990 672V486Q990 451 955 451H846" stroke-dasharray="6 8"/>
+      <path d="M855 443L844 451L855 459"/>
+    </g>
+    <g fill="#daf689">
+      <circle cx="491" cy="451" r="20"/><circle cx="491" cy="578" r="20"/><circle cx="491" cy="706" r="20"/>
+    </g>
+    <g font-family="'Avenir Next',Arial,sans-serif" font-size="23" font-weight="700" text-anchor="middle">
+      <text x="491" y="459">1</text><text x="491" y="586">2</text><text x="491" y="714">3</text>
+    </g>
+    <g font-size="26" font-weight="600" fill="#daf689">
+      <text x="531" y="460">你说出猜想</text>
+      <text x="531" y="587">AI 查证并讲解</text>
+      <text x="531" y="715">你修正理解</text>
+    </g>
+    <g font-size="24" fill="#fffdf5">
+      <text x="531" y="505">我猜降温让茶没那么苦了。</text>
+      <text x="531" y="630">第二杯还少泡了 30 秒。时间短，</text>
+      <text x="531" y="663">茶也可能没那么苦。怎么验证？</text>
+      <text x="531" y="758">两项都变了。下次都泡 30 秒，</text>
+      <text x="531" y="791">其他条件保持一致，只改水温。</text>
+    </g>
+    <rect x="963" y="507" width="54" height="146" rx="26" fill="#25594a"/>
+    <g text-anchor="middle" fill="#d3ebd6" font-size="21" font-weight="500">
+      <text x="990" y="541">再</text><text x="990" y="573">聊</text><text x="990" y="605">一</text><text x="990" y="637">轮</text>
+    </g>
+
+    <!-- Leave the loop once the idea transfers. -->
+    <path d="M540 842V875" stroke="#397563" stroke-width="3"/>
+    <path d="M531 870L540 882L549 870Z" fill="#397563"/>
+    <text x="540" y="932" font-size="35" font-weight="700" text-anchor="middle">能举一反三，就去下一个问题。</text>
+    <path d="M58 973H1022" stroke="#c8d5c6" stroke-width="2"/>
+    <g fill="none" stroke="#246953" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M57 1024H99 M64 1024Q71 1024 76 1012T89 1000"/>
+      <g fill="#d4ed78"><circle cx="58" cy="1024" r="5"/><circle cx="96" cy="1024" r="5"/><circle cx="91" cy="1000" r="5"/></g>
+      <path d="M390 996H423V1028H390Z M390 1021L400 1010L409 1019L416 1014L423 1021"/><circle cx="414" cy="1005" r="3"/>
+      <path d="M723 1004C723 995 759 995 759 1004V1024C759 1033 723 1033 723 1024Z M723 1004C723 1013 759 1013 759 1004 M723 1014C723 1023 759 1023 759 1014"/>
+    </g>
+    <g font-size="25" font-weight="600">
+      <text x="116" y="1023">路线随问题调整</text><text x="441" y="1023">按原页读图文</text><text x="777" y="1023">本地记录进度</text>
+    </g>
+    <g fill="#385e53" font-size="21">
+      <text x="53" y="1070">按章节读，也能先补前置知识，</text>
+      <text x="53" y="1102">再回到原来的问题。</text>
+      <text x="389" y="1070">看 PDF 原图和公式，</text>
+      <text x="389" y="1102">也能对照笔记和代码。</text>
+      <text x="721" y="1070">LangGraph 在后台推进，</text>
+      <text x="721" y="1102">跨会话续学，随时复盘。</text>
+    </g>
+  </g>
+</svg>
