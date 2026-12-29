@@ -1,8 +1,17 @@
-[![Auto Learn 的两层学习流程。外层进度控制通过动态学习图选择单元，安排前置知识和后续路线。内层核心循环包括问题拆解、教学和进度检查。围绕一个问题讨论后，对照问题清单检查理解，有疑点就继续讨论，讲清楚就换下一题。单元进度写回学习图。](docs/assets/auto-learn.png)](docs/guide.md)
+# Auto Learn
 
-<p align="center">
-  <a href="docs/guide.md">安装与使用</a> ·
-  <a href="docs/conversation-and-progress.md">对话与进度</a> ·
-  <a href="docs/learning-graph.md">学习图设计</a> ·
-  <a href="docs/assets/auto-learn.svg">查看矢量原图</a>
-</p>
+在 Codex 里读文章、学一本书或研究代码仓库。你可以先说自己的理解，也可以直接让 AI 从头讲。讨论充分时，Codex 会提交你的原话，由 LangGraph 调用模型核验理解并记录进度。你也可以随时说「同步一下，看看我还有哪里没想通」。
+
+**[首次安装与使用](docs/guide.md#第一次使用)** · [如何续学和复盘](docs/guide.md#暂停续学和复盘) · [查看模拟对话](examples/agent-eval-session.md)
+
+装好后，在 Codex 里附上材料或粘贴正文，就能开始讨论。
+
+> 用 Auto Learn 带我学这份材料。先讲作者想解决什么问题，再和我讨论。只看原文，不做业界调研。
+
+单篇文章和普通代码仓库默认直接进入**核心循环**。读书时多一层**进度控制**，把一节或一个专题交给同一个循环。想按章读，尤其是用下载链接时，请明确说「按书读，从第二章开始」。
+
+[![外层进度控制按学习图选择单元，允许补前置和返回。内层核心循环先拆解问题，再由 Codex 和你自由讨论。同步时，LangGraph 对照问题清单检查你的理解，记录掌握与疑点。跳过不计掌握。](docs/assets/auto-learn.png)](docs/guide.md#学习怎样推进)
+
+想下次接着学，说「今天先到这儿，暂停学习」。**结束学习会关闭项目，重新导入整本书会归档旧题并重新计算当前进度。** 学习记录保存在本机，相关材料和讨论会交给配置的模型处理。新聊天项目默认开启业界调研，可像上面那样在开始时关闭。
+
+[使用指南](docs/guide.md) · [学习图](docs/learning-graph.md) · [材料与 PDF](docs/pdf-page-reading.md) · [矢量原图](docs/assets/auto-learn.svg)

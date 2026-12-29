@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1280" viewBox="0 0 1080 1280" role="img" aria-labelledby="title desc">
-  <title id="title">Auto Learn · 外层控制学习进度，内层围绕问题循环学习</title>
-  <desc id="desc">进度控制从动态学习图选出一个单元，交给核心循环。问题拆解结合学习者、作者和业界三个视角。教学围绕一道题自由讨论、查证和修正理解。进度检查把讨论与问题清单对照，找到缺口就继续教学，讲清楚就换下一题。单元进度写回学习图，由外层决定下一步。</desc>
+  <title id="title">Auto Learn · 读书时按单元推进，单篇材料直接进入核心循环</title>
+  <desc id="desc">书籍模式从学习图选出一个单元，单篇材料直接进入核心循环。先拆解问题，再由 Codex 与你讨论。同步时，LangGraph 对照问题清单核验你的原话。可继续本题或选下一题，跳过不计掌握。</desc>
   <rect width="1080" height="1280" fill="#f8f6ed"/>
   <g font-family="'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" fill="#123f36">
     <!-- A conversation that returns to the same question. -->
@@ -28,11 +28,11 @@
     <rect x="65" y="264" width="87" height="43" rx="21" fill="#185747"/>
     <text x="108" y="294" text-anchor="middle" font-size="23" font-weight="600" fill="#fffef4">外层</text>
     <text x="172" y="300" font-size="40" font-weight="700">进度控制</text>
-    <text x="364" y="297" font-size="28" fill="#336555">下一步学什么？</text>
+    <text x="364" y="297" font-size="28" fill="#336555">读书时学什么？</text>
     <g font-size="24">
       <text x="69" y="365">按目录、知识关系、目标或问题</text>
-      <text x="69" y="403">规划路线，按进度选择学习单元。</text>
-      <text x="69" y="449">核心问题讲清后，再进下一单元。</text>
+      <text x="69" y="403">规划学习路线，选择当前单元。</text>
+      <text x="69" y="449">按进度推进，跳过不计掌握。</text>
     </g>
 
     <!-- A small example of a mutable learning graph. -->
@@ -69,7 +69,7 @@
     <rect x="97" y="580" width="87" height="43" rx="21" fill="#daf689"/>
     <text x="140" y="610" text-anchor="middle" font-size="23" font-weight="600">内层</text>
     <text x="204" y="616" fill="#fffdf5" font-size="40" font-weight="700">核心循环</text>
-    <text x="398" y="613" fill="#bcdacb" font-size="28">这个问题理解到哪一步了？</text>
+    <text x="398" y="613" fill="#bcdacb" font-size="28">单篇材料从这里开始</text>
     <path d="M98 653H906" stroke="#477062" stroke-width="2"/>
 
     <g fill="none" stroke="#a4c9b2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
@@ -87,22 +87,22 @@
       <text x="175" y="1002">进度检查</text>
     </g>
     <g font-size="24" fill="#fffdf5">
-      <text x="333" y="705">结合你的疑惑、作者的主张和业界关注点，</text>
-      <text x="333" y="744">列出核心问题，选一道开始。</text>
-      <text x="333" y="843">你说出理解，AI 查证、讲解或举例。</text>
-      <text x="333" y="882">你可以质疑、追问，再修正自己的判断。</text>
-      <text x="333" y="981">对照问题清单，核验你在讨论中的判断。</text>
-      <text x="333" y="1020">记录你已掌握的内容和没想通的地方。</text>
+      <text x="333" y="705">从你的疑惑和作者的主张中提炼问题，</text>
+      <text x="333" y="744">也可参考业界调研。选一道开始。</text>
+      <text x="333" y="843">你可以先说想法，也可以请 AI 先讲。</text>
+      <text x="333" y="882">一起查证、追问，修正理解。</text>
+      <text x="333" y="981">讨论同步后，按问题清单核验你的原话，</text>
+      <text x="333" y="1020">记录已掌握的内容和仍有疑问的地方。</text>
     </g>
 
     <!-- Question-level feedback returns to teaching, not to unit selection. -->
     <path d="M128 1026V1054Q128 1084 161 1084H846Q886 1084 886 1044V886Q886 853 853 853H819" fill="none" stroke="#d7f579" stroke-width="3.5" stroke-linecap="round"/>
     <path d="M830 843L813 853L830 863Z" fill="#d7f579"/>
     <rect x="219" y="1057" width="536" height="54" rx="27" fill="#295849"/>
-    <text x="487" y="1093" text-anchor="middle" fill="#eaffaf" font-size="23" font-weight="600">有疑点，继续本题　·　讲清楚，换下一题</text>
+    <text x="487" y="1093" text-anchor="middle" fill="#eaffaf" font-size="23" font-weight="600">可以继续讨论本题，也可以换下一题</text>
 
     <g font-size="23" font-weight="600" text-anchor="middle" fill="#315c4e">
-      <text x="540" y="1235">LangGraph 后台调度　 ·　 PDF 原页图文　 ·　 本地存档　 ·　 跨会话续学</text>
+      <text x="540" y="1235">LangGraph 编排流程　 ·　 PDF 原页图文　 ·　 本地存档　 ·　 跨会话续学</text>
     </g>
   </g>
 </svg>
