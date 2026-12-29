@@ -49,7 +49,7 @@ class Discussion(Coach):
                         "external": kind == "external",
                     }
                 )
-            out = {"claims": claims, "terms": ["水温"]}
+            out = {"claims": claims, "terms": ["样本"]}
         elif stage == "judge":
             if self.fail:
                 self.fail = False
@@ -57,7 +57,7 @@ class Discussion(Coach):
             findings = []
             for i, c in enumerate(payload["claims"], 1):
                 w = next((k for k in payload["docs"] if k.startswith("W")), None)
-                cites = [{"source": "S00001", "excerpt": "水温"}]
+                cites = [{"source": "S00001", "excerpt": "样本"}]
                 if w:
                     cites = [{"source": w, "excerpt": PUBLIC["excerpt"]}]
                 logical = c["kind"] in ("transfer", "inference")
@@ -97,7 +97,7 @@ class Discussion(Coach):
 def convo(tmp_path, monkeypatch):
     coach = Discussion()
     monkeypatch.setattr(runtime, "Model", lambda *_: coach)
-    s = dispatch({"op": "start", "article": "试茶水温", "industry": False}, tmp_path)
+    s = dispatch({"op": "start", "article": "评测样本", "industry": False}, tmp_path)
 
     def call(op, r=None, **data):
         if op not in ("resume", "lookup", "replay"):
@@ -120,7 +120,7 @@ def assistant(text):
 def test_lookup_help_and_conversation_only(convo):
     call, q, coach, fs = convo
     assert "message" not in q and q["next"] == "discuss"
-    assert "水温" in call("lookup", query="水温")["passages"]["S00001"]["text"]
+    assert "样本" in call("lookup", query="样本")["passages"]["S00001"]["text"]
     assert call("resume") == q
     q = call("send", q, text="你先讲")
     assert q["guidance"]["suggestion"] == "explain"
@@ -182,7 +182,7 @@ def test_role_and_ticket_boundaries(convo):
         with pytest.raises(ValidationError):
             call("sync", q, turns=bad)
     with pytest.raises(ValidationError):
-        call("sync", q, turns=[user("试茶")], status="converged")
+        call("sync", q, turns=[user("评测")], status="converged")
     coach.fake = True
     turns = [assistant("来自助手"), user("此前的观点"), user("我自己的修正")]
     assert call("sync", q, turns=turns)["error"] == "interrupted"

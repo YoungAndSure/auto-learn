@@ -31,10 +31,10 @@ def send(chat, response, text):
 
 
 def test_chat_is_a_relay(chat, tmp_path):
-    first = chat(op="start", article="试茶水温", questions=["问题"])
+    first = chat(op="start", article="评测样本", questions=["问题"])
     fs = Files(tmp_path / first["session"])
     assert fs.read("session.json")["provider"] == "codex"
-    assert fs.read("article.md") == "试茶水温"
+    assert fs.read("article.md") == "评测样本"
     assert first["phase"] == "plan"
     assert set(first) == {"session", "ticket", "guidance", "phase", "ok", "current", "next"}
     s = send(chat, first, "开始")
@@ -56,8 +56,8 @@ def test_chat_is_a_relay(chat, tmp_path):
 
 
 def test_cross_session(chat):
-    a = chat(op="start", article="试茶水温")
-    b = chat(op="start", article="试茶水温")
+    a = chat(op="start", article="评测样本")
+    b = chat(op="start", article="评测样本")
     assert (
         chat(op="send", session=b["session"], ticket=a["ticket"], text="开始")["error"] == "stale"
     )
@@ -102,7 +102,7 @@ def test_node_agent_uses_stdin_without_keys_or_shell(monkeypatch, tmp_path):
 
 def test_agent_failure_no_auto_fallback(monkeypatch, tmp_path):
     monkeypatch.setattr(agents.shutil, "which", lambda _: None)
-    result = dispatch({"op": "start", "article": "试茶水温"}, tmp_path)
+    result = dispatch({"op": "start", "article": "评测样本"}, tmp_path)
     assert not result["ok"] and "session" in result
     fs = Files(tmp_path / result["session"])
     assert fs.read("session.json")["provider"] == "codex"
@@ -156,7 +156,7 @@ def deny_launch(monkeypatch):
 def test_codex_permission_during_start_resumes_once(tmp_path, monkeypatch):
     calls = deny_launch(monkeypatch)
     result = dispatch(
-        {"op": "start", "article": "private material 试茶水温", "industry": False}, tmp_path
+        {"op": "start", "article": "private material 评测样本", "industry": False}, tmp_path
     )
     assert result["error"] == "permission"
     assert result["reason"] == "codex_launch_denied"
@@ -172,7 +172,7 @@ def test_codex_permission_after_material_consent(tmp_path, monkeypatch):
     # Reproduce PRML's interruption between confirmed material and the first plan.
     deny_launch(monkeypatch)
     first = dispatch(
-        {"op": "start", "kind": "book", "article": "# 试茶\n水温…", "industry": False}, tmp_path
+        {"op": "start", "kind": "book", "article": "# 评测\n样本…", "industry": False}, tmp_path
     )
     assert first["phase"] == "material"
     consent = {
@@ -193,7 +193,7 @@ def test_codex_permission_after_material_consent(tmp_path, monkeypatch):
 
 
 def test_permission_before_receipt_retries_only_original_request(chat, monkeypatch):
-    active = send(chat, chat(op="start", article="试茶水温"), "开始")
+    active = send(chat, chat(op="start", article="评测样本"), "开始")
     with monkeypatch.context() as patch:
 
         def blocked(*args):
@@ -221,6 +221,6 @@ def test_file_permission_is_not_a_launch_request(chat, monkeypatch):
         raise PermissionError("private source")
 
     monkeypatch.setattr("auto_learn.chat.run", blocked)
-    result = chat(op="start", article="试茶水温")
+    result = chat(op="start", article="评测样本")
     assert result["error"] == "permission" and "recovery" not in result
     assert "private" not in str(result)

@@ -9,13 +9,13 @@ from auto_learn import runtime
 from auto_learn.chat import dispatch
 from auto_learn.storage import Files
 
-TEXT = """# 第一章 茶
+TEXT = """# 第一章 评测
 ## 1.1 准备
-第一节水温
+第一节样本
 ## 1.2 操作
-第二节水温
+第二节样本
 # 第二章 比较
-第三节水温
+第三节样本
 """
 
 
@@ -88,7 +88,7 @@ def coach(monkeypatch):
 
 def test_sequential_and_graph_checkpoint(tmp_path, coach):
     b = Book(tmp_path)
-    assert b.info["chapter"] == "第一章 茶" and b.info["unit"] == "T001"
+    assert b.info["chapter"] == "第一章 评测" and b.info["unit"] == "T001"
     assert len(coach.read) == 1 and "第二节" not in coach.read[0]
     assert b.outline["order"] == ["T001", "T002", "T003"]
     assert b.info["read_sections"] == 1
@@ -118,7 +118,7 @@ def test_detour_and_restore(tmp_path, coach):
     b.send("/start")
     b.send("对")
     assert b.call(
-        "record", ticket=b.state["ticket"], offset=0, turns=[{"role": "user", "text": "水温"}]
+        "record", ticket=b.state["ticket"], offset=0, turns=[{"role": "user", "text": "样本"}]
     )["ok"]
     b.send("/theme T003")
     assert b.info["return_to"] == ["T001"]
@@ -149,9 +149,9 @@ def test_revise_dependencies_and_restore(tmp_path, coach):
     b.send("/unlink T003 T001")
     assert b.info["revision"] == 3
     assert b.fs.read("plans/v1/book/r002.json")["edges"][-1]["kind"] == "requires"
-    b.send("/supplement T002,T003 怎么控制水温")
+    b.send("/supplement T002,T003 怎么控制样本")
     assert b.info["sections"] == ["T002", "T003"]
-    assert coach.plans[-1]["objective"] == "怎么控制水温"
+    assert coach.plans[-1]["objective"] == "怎么控制样本"
     b.finish()
     assert b.info["unit"] == "T001" and b.state["current"] == "Q01"
 
@@ -169,7 +169,7 @@ def test_auto_remedial(tmp_path, coach):
 
 
 def test_modes(tmp_path, coach):
-    b = Book(tmp_path, mode="whole", goal="掌握试茶")
+    b = Book(tmp_path, mode="whole", goal="掌握评测")
     assert b.info["unit"] == "T002" and b.info["required"] == 4
     b.send("开始")
     b.finish()
@@ -207,7 +207,7 @@ def test_skipping_or_ending_is_not_mastery(tmp_path, coach):
 
 
 def test_600_sections(tmp_path, coach):
-    text = "".join(f"## 第{i}节 水温\n水温控制 {i}\n" for i in range(600))
+    text = "".join(f"## 第{i}节 样本\n样本控制 {i}\n" for i in range(600))
     b = Book(tmp_path, article=text)
     assert len(coach.read) == 1
     assert len(b.fs.read("sources/S01/v1/index.json")) == 600
@@ -217,7 +217,7 @@ def test_600_sections(tmp_path, coach):
 def test_missing_and_limited_material(tmp_path, coach):
     b = Book(tmp_path, article="# 第一章 标题\n## 第一节 标题\n")
     assert b.state["phase"] == "material" and not coach.read
-    b = Book(tmp_path, article="# 第1章\n水温…")
+    b = Book(tmp_path, article="# 第1章\n样本…")
     assert b.state["phase"] == "material"
     b.send("继续分析")
     b.send("开始")
@@ -288,19 +288,19 @@ def test_paged_sources(tmp_path):
 
     fs = Files(tmp_path)
     reader = Reader(fs, "pdf", book=True)
-    reader.add("第 1 页", "试茶水温")
+    reader.add("第 1 页", "评测样本")
     reader.units[0]["bookmark"] = ["第一章", "操作"]
-    reader.add("第 2 页", "试茶水温")
-    reader.add("第 3 页", "第二章 比较\n水温")
+    reader.add("第 2 页", "评测样本")
+    reader.add("第 3 页", "第二章 比较\n样本")
     reader.save("test")
     outline = index_book(fs, "pdf")
     assert len(outline) == 2 and outline[0]["chapter"] == "第一章"
     assert outline[0]["refs"] == ["S00001", "S00002"]
     assert outline[0]["end"].startswith("第 2 页")
     reader = Reader(fs, "epub", book=True)
-    reader.add("ch1.xhtml", "# 第一章 操作\n水温")
-    reader.add("part2.xhtml", "继续讲水温")
-    reader.add("ch2.xhtml", "# 第二章 比较\n水温")
+    reader.add("ch1.xhtml", "# 第一章 操作\n样本")
+    reader.add("part2.xhtml", "继续讲样本")
+    reader.add("ch2.xhtml", "# 第二章 比较\n样本")
     reader.save("test")
     assert len(index_book(fs, "epub")) == 2
 

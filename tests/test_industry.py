@@ -10,17 +10,17 @@ from auto_learn.storage import Files
 PAPER = {
     "kind": "paper",
     "url": "https://example.org/paper",
-    "title": "试茶评测",
+    "title": "模型评测方法",
     "publisher": "甲",
     "published": "2025",
-    "excerpt": "试茶需要记录水温并控制变量。",
+    "excerpt": "评测需要记录样本并控制变量。",
 }
 POST = {
     "kind": "discussion",
     "url": "https://example.org/post",
     "title": "社区讨论",
     "publisher": "乙",
-    "excerpt": "茶具是否应频繁更新？",
+    "excerpt": "评测集是否应频繁更新？",
 }
 
 
@@ -35,13 +35,13 @@ class ResearchCoach(Coach):
         self.calls.append((stage, payload))
         if stage == "industry_queries":
             assert "seed" not in payload and "goal" not in payload
-            result = {"queries": ["试茶 实践", "tea evaluation"]}
+            result = {"queries": ["评测 实践", "model evaluation"]}
         elif stage == "industry_concerns":
             result = {
                 "items": [
                     {
                         "question": d["title"] + "？",
-                        "keywords": ["试茶", "水温"],
+                        "keywords": ["评测", "样本"],
                         "reason": "影响判断",
                         "evidence": ["W123" if self.fake_ref else k],
                     }
@@ -55,10 +55,10 @@ class ResearchCoach(Coach):
                         "index": i + 1,
                         "coverage": "partial" if i == 0 else "unseen",
                         "relevant": True,
-                        "boundary": "仅水温",
+                        "boundary": "仅样本",
                         "prompt": c["question"],
                         "citations": [
-                            {"source": "S00001", "excerpt": "杜撰" if self.fake_quote else "水温"}
+                            {"source": "S00001", "excerpt": "杜撰" if self.fake_quote else "样本"}
                         ]
                         if not i
                         else [],
@@ -96,7 +96,7 @@ def survey(tmp_path, monkeypatch):
 
 def test_survey_roundtrip_and_replan(tmp_path, survey):
     call, agent = survey
-    r = call("start", article="试茶水温", seed="我的私人猜想", goal="比较")
+    r = call("start", article="评测样本", seed="我的私人猜想", goal="比较")
     assert r["next"] == "search_industry" and "私人" not in str(r)
     fs = Files(tmp_path / r["session"])
     (fs.root / "runtime/checkpoints.sqlite").rename(fs.root / "backup.sqlite")
@@ -127,7 +127,7 @@ def test_survey_roundtrip_and_replan(tmp_path, survey):
         PAPER["url"] in detail["guidance"]["research_details"]
         and "X 无法访问" in detail["guidance"]["research_details"]
     )
-    assert "「水温」" in detail["guidance"]["research_details"]
+    assert "「样本」" in detail["guidance"]["research_details"]
     q = call("send", detail, text="开始")
     q = call("send", q, text="对")
     p = call("send", q, text="修改目标为理解原因")
@@ -143,12 +143,12 @@ def test_survey_roundtrip_and_replan(tmp_path, survey):
 
 def test_discussion_optional_and_unavailable(survey):
     call, _ = survey
-    req = call("start", article="试茶水温")
+    req = call("start", article="评测样本")
     with pytest.raises(ValidationError):
         call("survey", req, sources=[])
     response = call("survey", req, sources=[POST])
     assert any(q["optional"] and "I1" in q["origins"] for q in response["guidance"]["topics"])
-    req = call("start", article="试茶水温")
+    req = call("start", article="评测样本")
     p = call("survey", req, sources=[], gaps=["检索不可用"])
     assert p["phase"] == "plan" and "检索不可用" in p["guidance"]["gaps"]
     assert not p["guidance"]["industry"]
@@ -157,7 +157,7 @@ def test_discussion_optional_and_unavailable(survey):
 @pytest.mark.parametrize("fault", ["fake_ref", "fake_quote"])
 def test_bad_evidence_fails_closed_then_resumes(survey, fault):
     call, agent = survey
-    r = call("start", article="试茶水温")
+    r = call("start", article="评测样本")
     setattr(agent, fault, True)
     assert call("survey", r, sources=[PAPER])["error"] == "interrupted"
     setattr(agent, fault, False)
@@ -167,10 +167,10 @@ def test_bad_evidence_fails_closed_then_resumes(survey, fault):
 def test_partial_and_private_scope(survey):
     call, agent = survey
     r = call("start", source="https://example.org/a")
-    r = call("supply", r, article="试茶水温", completeness="partial")
+    r = call("supply", r, article="评测样本", completeness="partial")
     p = call("send", r, text="继续分析")
     assert p["phase"] == "plan" and p["guidance"]["limited"]
-    assert call("start", article="试茶水温", industry=False)["phase"] == "plan"
+    assert call("start", article="评测样本", industry=False)["phase"] == "plan"
     assert not any(stage == "industry_queries" for stage, _ in agent.calls)
     with pytest.raises(ValidationError):
         Brief(queries=["/private/a"])
@@ -181,7 +181,7 @@ def test_partial_and_private_scope(survey):
 def test_remote_material_then_industry(survey):
     call, _ = survey
     r = call("start", source="https://example.org/post")
-    r = call("supply", r, article="试茶水温" * 30, completeness="complete")
+    r = call("supply", r, article="评测样本" * 30, completeness="complete")
     assert r["next"] == "search_industry"
     p = call("survey", r, sources=[POST])
     assert not p["guidance"]["industry"]

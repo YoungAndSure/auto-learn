@@ -105,7 +105,7 @@ def test_pdf_navigation_and_deferred_read(book, tmp_path):
 def test_combined_materials_and_return(book, tmp_path):
     s, call, fs = book
     extra = tmp_path / "note.md"
-    extra.write_text("# Differences\n水温")
+    extra.write_text("# Differences\n样本")
     link = call("attach", ticket=s["ticket"], source=str(extra))
     assert link["material_id"] == "S02"
     assert call("attach", ticket="00000000-abcdefabcdef", source=str(extra))["error"] == "stale"
@@ -137,7 +137,7 @@ def test_invalid_start_waits_for_confirmation(tmp_path, monkeypatch):
     start = dispatch(
         {
             "op": "start",
-            "article": "# 第一章\n水温\n# 第二章\n水温",
+            "article": "# 第一章\n样本\n# 第二章\n样本",
             "kind": "book",
             "start_at": "第三章",
             "industry": False,

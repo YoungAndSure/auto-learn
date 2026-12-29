@@ -2,21 +2,21 @@
 
 给一份材料，结合你的理解、作者主线和业界关注点选出少量问题，再用自己的话解释。程序对照证据指出最影响结论的差距。你修正后再核查，达到这道题的目标就继续。
 
-[品茶示例](../examples/tea.md) · [两轮对话记录](../examples/tea-session.md) · [设计方案](../DESIGN.md) · [LangGraph 主图](../auto_learn/graph.py)
+[示例材料](../examples/agent-eval.md) · [模拟对话](../examples/agent-eval-session.md) · [设计方案](../DESIGN.md) · [LangGraph 主图](../auto_learn/graph.py)
 
 ## 在聊天中学习
 
 安装 [Auto Learn Skill](../skills/auto-learn/SKILL.md) 后，直接在 Codex 对话中发送链接、文件或粘贴正文。也可以用 `$auto-learn` 明确指定。
 
-> 用 Auto Learn 带我学这篇文章。我想能判断两次试茶是否足以说明水温的作用。
+> 用 Auto Learn 带我学这篇文章。我想知道怎么判断一次改动有没有让 Agent 变得更好。
 >
 > 开始。
 >
-> 我觉得可能是降温让茶更好喝。
+> 新版跑了一次没再出错，这算修好了吗？
 >
 > 今天先到这儿。
 
-下一次说「继续上次的试茶学习」。多项任务无法区分时先选择任务。学习中可以说「给点提示」「请复核 Q01，原文还提到了时间」「我还想问……」「修改目标为……」「切到 Q02」「结束学习」。
+下一次说「接着聊上次的 Agent 评测」。多项任务无法区分时先选择任务。学习中可以说「给点提示」「请复核 Q01，原文还提到了失败记录」「我还想问……」「修改目标为……」「切到 Q02」「结束学习」。
 
 ### 读一本书
 
@@ -92,21 +92,21 @@ uv sync --locked
 如果终端已配置 Anthropic 兼容接口和 `ANTHROPIC_MODEL`，可以直接试下面这条命令。模型会收到示例内容和你输入的回答，可能产生 API 费用。
 
 ```bash
-uv run learn new examples/tea.md --id tea --provider anthropic \
-  --goal '能解释两杯茶的比较为什么不能单独归因于温度，并提出验证方法'
+uv run learn new examples/agent-eval.md --id agent-eval --provider anthropic \
+  --goal '能解释一次成功能说明什么，并设计新旧版本的对照评测'
 ```
 
 计划出现后输入「开始」，也可以直接输入题号。每次用一段话表达自己的理解，回车提交。试着提出一个猜想，然后根据反馈修正。输入 `/pause` 暂停，下一次继续用同一个任务名。
 
 ```bash
 uv run learn list
-uv run learn resume tea
+uv run learn resume agent-eval
 ```
 
 只提供材料也可以。程序会拟定目标并给出学习计划，终端入口需开启 `--web` 才会做业界检索。下面演示本地模型的用法，需先启动 Ollama 并安装指定模型。
 
 ```bash
-uv run learn new examples/tea.md --model qwen3:8b --id local-tea
+uv run learn new examples/agent-eval.md --model qwen3:8b --id local-agent-eval
 ```
 
 | 使用方式 | 模型设置 | 数据流向 |
@@ -186,8 +186,8 @@ uv run learn new ./path/to/repo --id code --provider anthropic \
 ### 单次命令与测试
 
 ```bash
-uv run learn resume tea --once
-uv run learn reply tea '这里还改变了浸泡时长。' --ticket 上条命令打印的编号
+uv run learn resume agent-eval --once
+uv run learn reply agent-eval '这次没复现，还要让新旧版本跑同一组用例。' --ticket 上条命令打印的编号
 uv run pytest -q
 uv run ruff check auto_learn tests
 ```

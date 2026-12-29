@@ -12,7 +12,7 @@ from auto_learn.chat import dispatch
 from auto_learn.storage import Files
 
 URL = "https://x.com/author/status/123"
-BODY = "试茶水温与浸泡时间影响体验。" * 12 + "这次比较无法区分两个因素的影响。"
+BODY = "模型和评测样本都会影响得分。" * 12 + "这次比较无法区分两个因素的影响。"
 
 
 @pytest.fixture
@@ -78,7 +78,7 @@ def test_no_body_cannot_be_approved(data, relay, tmp_path):
     [
         ("partial", BODY),
         ("unknown", BODY),
-        ("complete", "试茶水温"),
+        ("complete", "评测样本"),
         ("complete", BODY + "展开全文"),
     ],
 )
@@ -133,7 +133,7 @@ def test_local_form():
 
 
 def test_invalid_legacy_and_replacement(relay, tmp_path):
-    r = relay("start", article="试茶水温")
+    r = relay("start", article="评测样本")
     fs = Files(tmp_path / r["session"])
     cfg = fs.read("session.json")
     fs.write("session.json", {**cfg, "source": URL})

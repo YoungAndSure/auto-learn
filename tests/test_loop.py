@@ -13,9 +13,9 @@ class Coach:
 
     def ask(self, stage, schema, instruction, payload, validate=None):
         if stage == "read":
-            result = {"summary": "试茶", "questions": ["控制变量"], "anchors": ["水温"]}
+            result = {"summary": "评测", "questions": ["控制变量"], "anchors": ["样本"]}
         elif stage == "map":
-            result = {"overview": "茶", "lines": [{"topic": "温度", "sources": ["S00001"]}]}
+            result = {"overview": "评测", "lines": [{"topic": "模型", "sources": ["S00001"]}]}
         elif stage in ("author", "learner"):
             result = {
                 "items": [
@@ -68,7 +68,7 @@ class Coach:
                         "external": payload["answer"] == "外部",
                     }
                 ],
-                "terms": ["水温"],
+                "terms": ["样本"],
             }
         elif stage == "judge":
             if self.fail:
@@ -83,7 +83,7 @@ class Coach:
                         "quote": answer,
                         "verdict": "supported" if good else "contradicted",
                         "reason": "对照",
-                        "citations": [{"source": "S00001", "excerpt": "水温"}],
+                        "citations": [{"source": "S00001", "excerpt": "样本"}],
                     }
                 ]
             }
@@ -109,12 +109,12 @@ class Coach:
             }
         elif stage == "teach":
             result = {
-                "connection": "你把两杯茶的差别都归结为温度。" if payload["answer"] else "",
-                "explanation": "时间也变了，不能单独归因于水温。"
+                "connection": "你把两次评测的差异都归结为模型。" if payload["answer"] else "",
+                "explanation": "样本也换了，不能单独归因于模型。"
                 if payload["mode"] == "explain"
-                else "还有一个变量，第二杯少泡了一分钟。",
-                "citation": {"source": "S00001", "excerpt": "水温"},
-                "followup": "如何验证两杯茶可以比较？"
+                else "还有一个变量，第二次换了样本。",
+                "citation": {"source": "S00001", "excerpt": "样本"},
+                "followup": "怎样让两次评测的结果可比？"
                 if payload["mode"] == "intro"
                 else (
                     "这回试着固定一个条件，应该选什么？"
@@ -132,10 +132,10 @@ class Coach:
 
 @pytest.fixture
 def lesson(tmp_path):
-    data = tmp_path / "tea.md"
-    data.write_text("试茶水温")
+    data = tmp_path / "eval.md"
+    data.write_text("评测样本")
     config = {
-        "id": "tea",
+        "id": "eval",
         "source": str(data),
         "goal": "",
         "questions": ["原因？"],
@@ -176,7 +176,7 @@ def test_roundtrip(lesson):
     assert "全对" in lesson.read("questions/Q02/conclusion.md")
     with sqlite3.connect(lesson.root / "runtime/checkpoints.sqlite") as db:
         assert (
-            db.execute("select count(*) from checkpoints where thread_id='tea'").fetchone()[0] > 10
+            db.execute("select count(*) from checkpoints where thread_id='eval'").fetchone()[0] > 10
         )
 
 
@@ -270,11 +270,11 @@ def test_refresh_keeps_unaffected_marks(lesson):
     say(lesson, "对")
     s = say(lesson, "/refresh")
     assert s["deck"]["Q01"]["status"] == "converged"
-    Path(lesson.read("session.json")["source"]).write_text("水温已修改")
+    Path(lesson.read("session.json")["source"]).write_text("样本已修改")
     s = say(lesson, "/refresh")
     assert s["deck"]["Q01"]["status"] == "ready"
     assert "需复核" in lesson.read("plans/v3/changes.md")
-    assert lesson.read("sources/S01/v1/units/S00001.txt") == "试茶水温"
+    assert lesson.read("sources/S01/v1/units/S00001.txt") == "评测样本"
 
 
 def test_after_commit_before_publish(lesson, monkeypatch):
@@ -342,7 +342,7 @@ def test_natural_help_is_not_an_attempt(lesson):
     q = s["deck"]["Q01"]
     assert q["history"] == [] and not q["marks"] and q["stalls"] == 0
     assert "复述" in s["prompt"] and "不能单独归因" in s["prompt"]
-    assert "原因？" not in s["prompt"] and "「水温」" in s["prompt"]
+    assert "原因？" not in s["prompt"] and "「样本」" in s["prompt"]
     assert not lesson.exists("questions/Q01/R01/cognition.md")
     assert lesson.read("questions/Q01/help-000002/request.md") == request
     recovered = run(lesson, model=object())
@@ -356,7 +356,7 @@ def test_natural_help_is_not_an_attempt(lesson):
 def test_give_information_before_question_and_escalate(lesson):
     start(lesson)
     first = say(lesson, "错")
-    assert "少泡了一分钟" in first["prompt"] and "「水温」" in first["prompt"]
+    assert "换了样本" in first["prompt"] and "「样本」" in first["prompt"]
     assert first["prompt"].count("？") == 1 and "原因？" not in first["prompt"]
     assert "再试" not in first["message"]
     second = say(lesson, "错")
@@ -409,14 +409,14 @@ def test_bad_teaching_rejected_and_recovered(lesson, bad):
         run(lesson, "错", s["ticket"], Broken())
     s = run(lesson, model=Coach())
     assert s["deck"]["Q01"]["history"] == ["questions/Q01/R01"]
-    assert "少泡了一分钟" in s["prompt"]
+    assert "换了样本" in s["prompt"]
 
 
 def test_initial_teaching_and_verified_progress(lesson):
     s = start(lesson)
     q = s["deck"]["Q01"]
     assert q["teaching"]["mode"] == "intro"
-    assert "少泡了一分钟" in s["prompt"] and q["history"] == [] and q["marks"] == {}
+    assert "换了样本" in s["prompt"] and q["history"] == [] and q["marks"] == {}
     assert s["prompt"].count("？") == 1
     profile = lesson.read("understanding.json")["questions"]["Q01"]
     assert profile["lessons"] and not profile["verified"] and profile["pending"] == ["能解释"]
@@ -449,7 +449,7 @@ class Challenge(Coach):
                             "quote": payload["answer"],
                             "verdict": "supported",
                             "reason": "原判断忽略了用户修正",
-                            "citations": [{"source": "S00001", "excerpt": "水温"}],
+                            "citations": [{"source": "S00001", "excerpt": "样本"}],
                         }
                     ]
                 ).model_dump()

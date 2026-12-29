@@ -77,7 +77,7 @@ def host(tmp_path, monkeypatch):
 
     def call(op, previous=None, **fields):
         if op == "start":
-            fields.update(industry=False, article="试茶水温")
+            fields.update(industry=False, article="评测样本")
         if previous:
             fields["session"] = previous["session"]
             if op not in ("resume", "replay", "lookup"):
@@ -100,7 +100,7 @@ def test_link_once_and_resume_in_other_threads(host):
     add(path, "需要控制变量，其它文字不用留存")
     b, path_b = switch()
     assert not call("list")["sessions"][0]["linked"]
-    call("lookup", q, query="水温")
+    call("lookup", q, query="样本")
     call("replay", q)
     assert list(fs.read("sessions.json")["threads"]) == [a]
     restored = call("resume", q)
